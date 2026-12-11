@@ -24,24 +24,26 @@ export class DayScoreService {
 
   async getDayScore(date: LocalDate): Promise<DayScoreData> {
     const database = this.database
-    return database.transaction('r', [database.habits, database.habitEntries], async () => {
-      const [habits, entries] = await Promise.all([
+    return database.transaction('r', [database.habits, database.habitEntries, database.scoringConfigurations], async () => {
+      const [habits, entries, configurations] = await Promise.all([
         database.habits.toArray(), database.habitEntries.where('date').between(getWeekStart(date), date, true, true).toArray(),
+        database.scoringConfigurations.toArray(),
       ])
       const firstRecordedDates = await readFirstRecordedDates(database, habits, date)
-      return calculateDayScore(habits, entries, date, firstRecordedDates, getLocalDate())
+      return calculateDayScore(habits, entries, date, firstRecordedDates, getLocalDate(), configurations)
     })
   }
 
   async getWeeklyScore(date: LocalDate): Promise<WeeklyScoreData> {
     const database = this.database
     const startDate = getWeekStart(date)
-    return database.transaction('r', [database.habits, database.habitEntries], async () => {
-      const [habits, entries] = await Promise.all([
+    return database.transaction('r', [database.habits, database.habitEntries, database.scoringConfigurations], async () => {
+      const [habits, entries, configurations] = await Promise.all([
         database.habits.toArray(), database.habitEntries.where('date').between(startDate, date, true, true).toArray(),
+        database.scoringConfigurations.toArray(),
       ])
       const firstRecordedDates = await readFirstRecordedDates(database, habits, startDate)
-      return calculateWeeklyScore(habits, entries, date, firstRecordedDates, getLocalDate())
+      return calculateWeeklyScore(habits, entries, date, firstRecordedDates, getLocalDate(), undefined, configurations)
     })
   }
 }

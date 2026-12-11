@@ -214,7 +214,7 @@ test('uses saved boolean, water and duration facts, distinguishes zero from miss
   await expect(metric(habit(page, 'amount', 'water'), 'total')).toHaveText(/6\s000/)
   await selectStatisticsSection(page, 'Экранное время')
   await expect(metric(habit(page, 'duration', 'gaming'), 'total')).toHaveText('12 ч 0 мин')
-  expect(await readSnapshot(page)).toEqual(before)
+  expect(await readSnapshot(page)).toEqual({ ...before, version: 100, scoringConfigurations: [] })
   expect(before.version).toBe(90)
   expect(Object.keys(before).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks', 'version'])
 })
@@ -403,7 +403,7 @@ test('falls back safely from malformed period hashes and recovers through normal
   await page.reload()
   await expect(page.getByRole('button', { name: 'Месяц', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  expect(await readSnapshot(page)).toEqual(before)
+  expect(await readSnapshot(page)).toEqual({ ...before, version: 100, scoringConfigurations: [] })
 })
 
 test('reveals chart values by tap or click at mobile width without hover', async ({ page, isMobile }) => {
@@ -541,7 +541,7 @@ test('recovers from an IndexedDB read error without showing stale or fabricated 
   await expect(page.getByRole('alert')).toHaveCount(0)
   await selectStatisticsSection(page, 'Питание')
   await expect(metric(habit(page, 'amount', 'water'), 'total')).toHaveText(/6\s000/)
-  expect(await readSnapshot(page)).toEqual(before)
+  expect(await readSnapshot(page)).toEqual({ ...before, version: 100, scoringConfigurations: [] })
 })
 
 test('fits 320, 375 and 390px, keeps touch targets usable, and exposes tables without hover', async ({ page, isMobile }, testInfo) => {

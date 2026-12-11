@@ -11,13 +11,14 @@ import { calculateTaskStatistics } from './task-statistics'
 import { calculateGoalStatistics } from './goal-statistics'
 import { getStatisticsPeriod, getWeekPeriods, type StatisticsPeriod } from './period-utils'
 import { calculateDayScores, calculateWeeklyScore } from './day-score'
-import { readFirstRecordedDates } from './day-score-service'
 import { getWeekStart, isWeeklyHabit } from '../habit-schedule'
 import { calculateWeeklyHabitStatistics } from './weekly-habit-statistics'
 import { calculateFoodStatistics } from './food-statistics'
 import { calculateDashboardSummary } from './dashboard-summary'
 import { calculateCoffeeStatistics } from './coffee-statistics'
 import { isObservationalHabit } from '../../models/habit-policy'
+import type { ScoringConfiguration } from '../../models/scoring'
+import { calculateAdvancedAnalytics } from './advanced-analytics'
 
 export interface StatisticsSource {
   habits: Habit[]
@@ -25,6 +26,7 @@ export interface StatisticsSource {
   tasks: Task[]
   goals: Goal[]
   milestones: GoalMilestone[]
+  configurations?: ScoringConfiguration[]
   /** Earlier keys supply lifecycle context without loading out-of-period values. */
   firstRecordedDates?: ReadonlyMap<string, LocalDate>
 }
@@ -84,13 +86,14 @@ export function calculateStatistics(source: StatisticsSource, period: Statistics
   const weekStart = getWeekStart(period.endDate)
   const scorePeriod = weekStart < period.startDate
     ? getStatisticsPeriod('custom', period.today, { startDate: weekStart, endDate: period.endDate }) : period
-  const scoreDays = calculateDayScores(habits, source.entries, scorePeriod, source.firstRecordedDates)
+  const scoreDays = calculateDayScores(habits, source.entries, scorePeriod, source.firstRecordedDates, source.configurations)
   const dayScore = scoreDays.at(-1)!
   const weeklyScore = calculateWeeklyScore(habits, source.entries, period.endDate, source.firstRecordedDates, period.today,
-    scoreDays.filter((day) => day.date >= weekStart))
+    scoreDays.filter((day) => day.date >= weekStart), source.configurations)
   const dashboard = calculateDashboardSummary({ period, days: scoreDays.filter((day) => day.date >= period.startDate),
     weeklyScore, ...habitStatistics, food })
-  return { period, ...habitStatistics, tasks, goals, weekly, dayScore, weeklyScore, weeklyHabits, food, dashboard, coffee,
+  const advanced = calculateAdvancedAnalytics(habits, source.entries, period, source.configurations, { days: dashboard.days, weeklyScore })
+  return { period, ...habitStatistics, tasks, goals, weekly, dayScore, weeklyScore, weeklyHabits, food, dashboard, coffee, advanced,
     hasPeriodData: habitStatistics.markedCount > 0
       || (coffee?.filledDays ?? 0) > 0
       || weeklyHabits.some((item) => item.weeks.some((week) => week.status !== 'no-data'))
@@ -105,19 +108,15 @@ export class StatisticsService {
 
   async getStatistics(period: StatisticsPeriod, now: Date): Promise<StatisticsDashboard> {
     const database = this.database
-    const readStart = getWeekStart(period.startDate)
-    const monthStart = getStatisticsPeriod('month', period.today).startDate
-    const earliestRead = readStart < monthStart ? readStart : monthStart
-    return database.transaction('r', [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones], async () => {
-      const [habits, entries, tasks, goals, milestones] = await Promise.all([
+    return database.transaction('r', [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones, database.scoringConfigurations], async () => {
+      const [habits, entries, tasks, goals, milestones, configurations] = await Promise.all([
         database.habits.toArray(),
-        database.habitEntries.where('date').inAnyRange([[readStart, period.endDate], [monthStart, period.today]],
-          { includeLowers: true, includeUppers: true }).toArray(),
+        // Current streaks need predecessor history; a single indexed read also supplies comparison periods.
+        database.habitEntries.where('date').belowOrEqual(period.today).toArray(),
         database.tasks.where('date').between(period.startDate, period.endDate, true, true).toArray(),
-        database.goals.toArray(), database.goalMilestones.toArray(),
+        database.goals.toArray(), database.goalMilestones.toArray(), database.scoringConfigurations.toArray(),
       ])
-      const firstRecordedDates = await readFirstRecordedDates(database, habits, earliestRead)
-      return calculateStatistics({ habits, entries, tasks, goals, milestones, firstRecordedDates }, period, now)
+      return calculateStatistics({ habits, entries, tasks, goals, milestones, configurations }, period, now)
     })
   }
 }

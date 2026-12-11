@@ -9,6 +9,7 @@ import { ScoreRing } from './ScoreRing'
 
 const date = getLocalDate(new Date(2026, 10, 5))
 const day: DayScoreData = {
+  baseScore: null, activeCaps: [], explicitCount: 0, inferredCount: 0,
   date, score: null, coverage: 0, filled: 0, eligible: 2, sufficient: false,
   categories: [{ category: 'food_water', score: null, filled: 0, eligible: 2 }], unsupportedRatingCount: 0,
 }

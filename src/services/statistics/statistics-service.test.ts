@@ -128,7 +128,7 @@ describe('statistics snapshot from IndexedDB', () => {
     await database.delete()
   })
 
-  it('reads both range boundaries and preserves all five source stores without saved aggregates', async () => {
+  it('reads both range boundaries and preserves all six source stores without saved aggregates', async () => {
     await database.habitEntries.bulkPut([
       booleanEntry('2026-09-30', 'failure'), booleanEntry('2026-10-01', 'success'),
       booleanEntry('2026-10-16', 'success'), booleanEntry('2026-10-17', 'failure'),
@@ -149,8 +149,8 @@ describe('statistics snapshot from IndexedDB', () => {
     expect(result.tasks).toMatchObject({ tasksDue: 2, failed: 1, completedOnTime: 1, onTimeRate: 50 })
     expect(result.goals).toMatchObject({ activeGoals: 1, averageProgress: 100 })
     expect(await Promise.all(database.tables.map((table) => table.toArray()))).toEqual(before)
-    expect(database.verno).toBe(9)
-    expect(database.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks'])
+    expect(database.verno).toBe(10)
+    expect(database.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
   })
 
   it('retains archived histories and omits habits that did not exist during the selected period', async () => {
@@ -165,7 +165,7 @@ describe('statistics snapshot from IndexedDB', () => {
     expect(await database.habitEntries.count()).toBe(2)
   })
 
-  it('uses older backdated keys consistently when switching ranges without reading their values', async () => {
+  it('uses predecessor history for lifecycle while keeping period totals within the selected dates', async () => {
     await database.habits.bulkPut(createInitialHabits('2026-10-15T10:00:00.000Z').map((habit) => ({ ...habit, missingDataPolicy: 'manual' as const })))
     await database.habitEntries.bulkAdd([
       booleanEntry('2026-09-20', 'success'), amountEntry('2026-09-20', 3000), durationEntry('2026-09-20', 120),
@@ -188,7 +188,7 @@ describe('statistics snapshot from IndexedDB', () => {
     const result = await service.getStatistics(getStatisticsPeriod('year', today), now)
     expect(result.period.dates).toHaveLength(365)
     expect(result.weekly.length).toBeGreaterThan(50)
-    expect(habitQuery.mock.calls.length).toBeLessThanOrEqual(2)
+    expect(habitQuery).toHaveBeenCalledTimes(1)
     expect(taskQuery).toHaveBeenCalledTimes(1)
   })
 

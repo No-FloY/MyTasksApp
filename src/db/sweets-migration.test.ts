@@ -104,9 +104,10 @@ describe('sweets habit migration from schema v6 to v7', () => {
     expect(await legacy.habits.count()).toBe(22)
     const before = await snapshot(legacy)
     const current = await upgrade(legacy)
-    expect(current.verno).toBe(9)
-    expect(current.backendDB().version).toBe(90)
-    expect(current.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks'])
+    expect(current.verno).toBe(10)
+    expect(current.backendDB().version).toBe(100)
+    expect(current.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
+    expect(await current.scoringConfigurations.toArray()).toEqual([])
     expect(await current.habits.count()).toBe(24)
     expect(await current.habits.get('no-sweets')).toStrictEqual(withDefaultHabitPolicy(createSweetsHabit(migrationAt)))
     const migrated = await snapshot(current)
@@ -183,7 +184,7 @@ describe('sweets habit migration from schema v6 to v7', () => {
     expect(unchanged.backendDB().version).toBe(60)
     expect(await snapshot(unchanged)).toStrictEqual(before)
     const current = await upgrade(unchanged)
-    expect(current.backendDB().version).toBe(90)
+    expect(current.backendDB().version).toBe(100)
     expect(await current.habits.count()).toBe(24)
   })
 })
@@ -212,17 +213,17 @@ describe('migrated sweets habit through universal services and current backup fo
     }
   })
 
-  it('round-trips every table and all three sweets statuses in backup v4, including repeated import and reopen', async () => {
+  it('round-trips every table and all three sweets statuses in backup v5, including repeated import and reopen', async () => {
     const current = await upgrade(await createLegacy())
     const service = new HabitService(current)
     for (const [index, status] of statuses.entries()) {
       await service.setBooleanHabitStatus('no-sweets', getLocalDate(new Date(2026, 10, 1 + index)), status)
     }
     const backup = await new BackupService(current).exportBackup()
-    expect(backup.formatVersion).toBe(4)
+    expect(backup.formatVersion).toBe(5)
     expect(backup.data.habits.find((habit) => habit.id === 'no-sweets'))
       .toMatchObject({ name: 'Без сладкого / шоколада', category: 'food_water', type: 'boolean' })
-    expect(backup.data).toStrictEqual(await snapshot(current))
+    expect(backup.data).toStrictEqual({ ...await snapshot(current), scoringConfigurations: [] })
     const decoded = parseBackupJson(JSON.stringify(backup))
     const restored = track(new TaskTrackerDatabase(`sweets-restored-${crypto.randomUUID()}`))
     await restored.open()

@@ -106,6 +106,7 @@ export function BackupSettings({ disabled, onBusyChange }: BackupSettingsProps) 
           <div><dt>Задач</dt><dd>{preview.snapshot.data.tasks.length}</dd></div>
           <div><dt>Целей</dt><dd>{preview.snapshot.data.goals.length}</dd></div>
           <div><dt>Этапов целей</dt><dd>{preview.snapshot.data.goalMilestones.length}</dd></div>
+          <div><dt>Версий правил оценки</dt><dd>{preview.snapshot.data.scoringConfigurations.length}</dd></div>
         </dl>
         <p className="settings-notice">При восстановлении текущие локальные данные будут заменены данными из файла. Недостающие системные привычки будут добавлены без прошлых отметок. Сначала можно скачать копию текущих данных.</p>
         <div className="settings-backup-actions">

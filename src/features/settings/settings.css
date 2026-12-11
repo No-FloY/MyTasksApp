@@ -21,6 +21,21 @@
 .settings-hint { color: #6b775f; font-size: 13px; line-height: 1.75; overflow-wrap: anywhere; }
 .settings-notice { margin: 0; padding: 12px 13px; border: 1px solid #e9dfc8; border-radius: 8px; background: #fcf9ef; color: #7b653b; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .settings-feedback { margin: 0 0 17px; color: #527045; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.scoring-settings { padding: 18px; margin-bottom: 24px; border: 1px solid #dce3d4; border-radius: 12px; background: #f9fbf6; }
+.scoring-settings h2 { font-size: 19px; font-weight: 600; }
+.scoring-settings summary { min-height: 44px; padding: 12px 0; cursor: pointer; }
+.scoring-settings li { font-size: 13px; padding: 6px 0; }
+.scoring-dialog form { display: grid; gap: 16px; padding: 18px; }
+.scoring-dialog h2 { font-size: 22px; font-weight: 600; }
+.scoring-dialog h3 { font-size: 15px; font-weight: 600; }
+.scoring-dialog label { display: grid; gap: 5px; font-size: 13px; }
+.scoring-dialog input:not([type="checkbox"]), .scoring-dialog select { min-width: 0; width: 100%; min-height: 44px; padding: 8px; border: 1px solid #d7dfd0; border-radius: 7px; background: white; font: inherit; font-size: 16px; }
+.scoring-rules { display: grid; gap: 12px; min-width: 0; }
+.scoring-rule { display: grid; gap: 8px; min-width: 0; border: 1px solid #e0e5d8; border-radius: 9px; padding: 13px; }
+.scoring-dialog .scoring-cap-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.scoring-cap-toggle input { width: 22px; height: 22px; }
+.scoring-dialog small { color: #6b775f; }
+@media (min-width: 600px) { .scoring-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .settings-range-editor { min-width: 0; }
 .settings-range-editor h3 { margin: 0; color: #465a3d; font-size: 16px; font-weight: 600; }
 .settings-range-editor > .settings-hint { margin: 9px 0 13px; }

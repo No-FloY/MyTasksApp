@@ -4,8 +4,9 @@ import { Card } from '@/components/ui/card'
 import { HABIT_CATEGORIES } from '@/models/habit-category'
 import type { StatisticsDashboard } from '@/services/statistics/statistics-service'
 import { StatisticsSummary } from './StatisticsSummary'
-import { StatisticsChart } from './StatisticsChart'
+import { ScoreTrend } from './ScoreTrend'
 import { WeeklyStatistics } from './WeeklyStatistics'
+import { AdvancedInsights, PeriodComparison } from './AdvancedInsights'
 import { formatRate, formatStatisticsDate, spansCalendarYears } from './format-statistics'
 
 export function StatisticsEmptyState({ data }: { data: StatisticsDashboard }) {
@@ -24,12 +25,13 @@ export function StatisticsOverview({ data }: { data: StatisticsDashboard }) {
   const { dashboard, period } = data
   const isDay = period.preset === 'day'
   const includeYear = spansCalendarYears(period.startDate, period.endDate)
-  const hasTrend = dashboard.days.filter((day) => day.score !== null).length >= 2
   const cleaning = data.weeklyHabits.find((habit) => habit.habit.id === 'cleaning')
   const cleaningWeek = cleaning?.weeks.find((week) => week.startDate === data.weeklyScore.startDate)
   if (!data.hasPeriodData) return <StatisticsEmptyState data={data} />
   return <>
     <StatisticsSummary data={data} />
+    <PeriodComparison data={data} />
+    <ScoreTrend days={dashboard.days} includeYear={includeYear} />
     <div className="dashboard-detail-grid">
       <Card className="dashboard-panel" data-testid="dashboard-categories">
         <div className="dashboard-panel-heading"><h2>По категориям</h2><span>{isDay ? 'За день' : 'За период'}</span></div>
@@ -40,7 +42,7 @@ export function StatisticsOverview({ data }: { data: StatisticsDashboard }) {
         </div>)}</div>
         {dashboard.categories.length === 0 && <p className="dashboard-muted">За этот период нет доступных категорий.</p>}
       </Card>
-      <Card className="dashboard-panel" data-testid="dashboard-highlights">
+      <details className="dashboard-panel dashboard-highlights" data-testid="dashboard-highlights"><summary>Главное за период</summary>
         <div className="dashboard-panel-heading"><h2>{isDay ? 'День в деталях' : 'Главное за период'}</h2></div>
         <dl className="dashboard-facts">
           {!isDay && dashboard.bestDay && <div><dt>Лучший день</dt><dd>{formatStatisticsDate(dashboard.bestDay.date, includeYear)} · {formatRate(dashboard.bestDay.score)}</dd></div>}
@@ -52,19 +54,12 @@ export function StatisticsOverview({ data }: { data: StatisticsDashboard }) {
           {cleaning && <div data-testid="dashboard-cleaning"><dt>Уборка{period.preset === 'week' || isDay ? ' · неделя' : ''}</dt><dd>{period.preset === 'week' || isDay ? cleaningWeek?.status === 'success' ? 'Выполнена' : cleaningWeek?.status === 'failure' ? 'Не выполнена' : 'Нет данных' : `${cleaning.successCount} / ${cleaning.eligibleWeeks} нед.`}</dd></div>}
           <div><dt>Цели · сейчас</dt><dd>{data.goals.activeGoals} активных · {data.goals.completedGoals} завершено</dd></div>
         </dl>
-      </Card>
+      </details>
     </div>
-    {hasTrend && <Card className="dashboard-panel dashboard-trend" data-testid="dashboard-trend">
-      <div className="dashboard-panel-heading"><h2>Ритм периода</h2><span>Оценка по дням</span></div>
-      <StatisticsChart data={dashboard.days.map((day) => ({ date: day.date, value: day.score }))} label="Оценка дня в выбранном периоде" unit="%" percent includeYear={includeYear} />
-      <details className="statistics-table-details"><summary>Дневные оценки и заполненность</summary><div className="statistics-table-scroll">
-        <table className="statistics-week-table"><caption>Оценки по отметкам и правилам завершённых дней. «Нет данных» не равно нулю.</caption><thead><tr><th scope="col">Дата</th><th scope="col">Оценка</th><th scope="col">Заполнено</th></tr></thead>
-          <tbody>{dashboard.days.map((day) => <tr key={day.date}><th scope="row">{formatStatisticsDate(day.date, includeYear)}</th><td>{formatRate(day.score)}</td><td>{formatRate(day.coverage)}</td></tr>)}</tbody>
-        </table></div></details>
-    </Card>}
     <details className="statistics-table-details dashboard-method"><summary>Как читать оценку</summary>
-      <p className="week-explanation">Дневная оценка — среднее категорий с данными. Заполненность учитывает явные отметки и результаты по правилу завершённого дня. «Нет данных» исключено; кофе не влияет ни на оценку, ни на заполненность. Для средней оценки периода используются дни с заполненностью от 50%. В режиме «Неделя» недельные цели учитываются один раз внутри своей категории. Задачи входят по сроку, их результат и состояние целей показаны на текущий момент.</p>
+      <p className="week-explanation">Базовая оценка дня — среднее равнозначных категорий с данными; внутри категории учитывается приоритет привычек. Итоговая оценка не выше самого строгого ограничения дня. Веса и ограничения выбираются по дате действия правил. Заполненность учитывает явные отметки и результаты по правилу завершённого дня. «Нет данных» исключено; кофе и привычки с нулевым весом не влияют ни на оценку, ни на заполненность. Для средней оценки периода используются дни с заполненностью от 50%. В режиме «Неделя» недельные цели учитываются один раз внутри своей категории, ограничения отдельных дней повторно не применяются ко всей неделе. Задачи входят по сроку, их результат и состояние целей показаны на текущий момент.</p>
     </details>
+    <AdvancedInsights data={data} />
     {data.weekly.length > 0 && <details className="statistics-table-details dashboard-history" onToggle={(event) => setShowWeeklyHistory(event.currentTarget.open)}><summary>Подробная динамика по неделям</summary>{showWeeklyHistory && <WeeklyStatistics weeks={data.weekly} />}</details>}
   </>
 }

@@ -12,7 +12,8 @@ const additionIds = ['no-alcohol', 'breakfast', 'lunch', 'dinner', 'cleaning']
 
 function oldBackupData(includeStageTen = false, includeAdditions = false) {
   const source = fixture()
-  return { ...source, habits: createInitialHabits(created).filter((habit) => habit.id !== 'coffee' && (includeAdditions || !(includeStageTen ? additionIds : newIds).includes(habit.id))).map((habit) => {
+  return { habitEntries: source.habitEntries, tasks: source.tasks, goals: source.goals, goalMilestones: source.goalMilestones,
+    habits: createInitialHabits(created).filter((habit) => habit.id !== 'coffee' && (includeAdditions || !(includeStageTen ? additionIds : newIds).includes(habit.id))).map((habit) => {
     const legacy: Record<string, unknown> = { ...habit }
     if (!includeStageTen) {
       delete legacy.category
@@ -186,7 +187,7 @@ test('records categorized training, computes transparent scores, edits history/s
   const file = await (await downloadEvent).path()
   if (!file) throw new Error('Missing backup download')
   const backup = JSON.parse(await readFile(file, 'utf8'))
-  expect(backup.formatVersion).toBe(4)
+  expect(backup.formatVersion).toBe(5)
   expect(backup.data).toEqual(categorized)
   await page.getByLabel('Файл резервной копии', { exact: true }).setInputFiles(file)
   await page.getByRole('button', { name: 'Продолжить импорт', exact: true }).click()

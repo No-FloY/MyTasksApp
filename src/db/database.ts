@@ -4,6 +4,7 @@ import type { Habit } from '../models/habit'
 import type { HabitEntry } from '../models/habit-entry'
 import type { Task } from '../models/task'
 import type { Goal, GoalMilestone } from '../models/goal'
+import type { ScoringConfiguration } from '../models/scoring'
 import { createInitialHabits, createStageTenAdditionalHabits, createSweetsHabit } from './seed'
 import { getInitialDurationRanges } from './duration-defaults'
 import { backfillHabitDefinitions, type LegacyHabit } from './habit-backfill'
@@ -15,6 +16,7 @@ export class TaskTrackerDatabase extends Dexie {
   tasks!: Table<Task, string>
   goals!: Table<Goal, string>
   goalMilestones!: Table<GoalMilestone, string>
+  scoringConfigurations!: Table<ScoringConfiguration, string>
 
   constructor(name: string = 'zadachnik') {
     super(name)
@@ -118,6 +120,16 @@ export class TaskTrackerDatabase extends Dexie {
       goalMilestones: 'id, goalId, [goalId+order]',
     }).upgrade(async (transaction) => {
       await ensureCurrentSystemData(transaction.table<Habit>('habits'))
+    })
+
+    // Empty history preserves the legacy scoring rules. No user rows are rewritten.
+    this.version(10).stores({
+      habits: 'id, type, order',
+      habitEntries: '[habitId+date], habitId, date, type',
+      tasks: 'id, date, status, goalId',
+      goals: 'id, status, deadline',
+      goalMilestones: 'id, goalId, [goalId+order]',
+      scoringConfigurations: 'id, effectiveFrom, createdAt',
     })
 
     // populate runs once, in the creation transaction. Reopening never resets data.

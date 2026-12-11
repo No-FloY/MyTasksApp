@@ -5,10 +5,12 @@ import type { DurationRatingRange } from '../models/duration-rating'
 import type { Goal, GoalMilestone } from '../models/goal'
 import type { Habit } from '../models/habit'
 import { BOOLEAN_HABIT_MODES, MISSING_DATA_POLICIES } from '../models/habit-policy'
+import { validateScoringRules } from './scoring-configuration'
 import type { HabitSchedule } from '../models/habit-schedule'
 import { getHabitCategory, HABIT_CATEGORIES } from '../models/habit-category'
 import type { HabitEntry } from '../models/habit-entry'
 import type { Task } from '../models/task'
+import { HABIT_WEIGHTS, type HabitScoringRule, type ScoringConfiguration } from '../models/scoring'
 import { validateRatingRanges } from './duration-service'
 import { MAX_GOAL_DESCRIPTION_LENGTH, MAX_GOAL_TITLE_LENGTH, MAX_MILESTONE_TITLE_LENGTH } from './goal-service'
 import { MAX_HABIT_NOTE_LENGTH } from './habit-note-service'
@@ -124,7 +126,7 @@ function schedule(value: unknown, path: string): HabitSchedule {
   return { type, days }
 }
 
-function habit(value: unknown, path: string, formatVersion: 1 | 2 | 3 | 4): Habit {
+function habit(value: unknown, path: string, formatVersion: 1 | 2 | 3 | 4 | 5): Habit {
   const baseKeys = ['id', 'name', 'description', 'order', 'createdAt', 'updatedAt', 'archivedAt', 'type', ...(formatVersion >= 2 ? ['category'] : []), ...(formatVersion >= 3 ? ['schedule'] : []), ...(formatVersion >= 4 ? ['missingDataPolicy'] : [])]
   const booleanKeys = formatVersion >= 4 ? ['booleanMode'] : []
   const amountKeys = ['unit', 'target', ...(formatVersion >= 2 ? ['quickActions', 'manualMode'] : [])]
@@ -250,6 +252,28 @@ function unique<T>(items: T[], key: (item: T) => string, path: string): void {
   }
 }
 
+function scoringConfiguration(value: unknown, path: string): ScoringConfiguration {
+  const row = object(value, path, ['id', 'effectiveFrom', 'createdAt', 'rules'])
+  const rules = rows(row.rules, `${path}.rules`, (value, rulePath): HabitScoringRule => {
+    const rule = object(value, rulePath, ['habitId', 'weight', 'cap'])
+    const weight = HABIT_WEIGHTS.find((candidate) => candidate === rule.weight)
+    if (weight === undefined) invalid(`${rulePath}.weight`, 'неподдерживаемый приоритет')
+    const base = { habitId: text(rule.habitId, `${rulePath}.habitId`, true), weight }
+    if (!Object.hasOwn(rule, 'cap')) return base
+    const cap = object(rule.cap, `${rulePath}.cap`, ['maximum', 'trigger'])
+    return { ...base, cap: {
+      maximum: numeric(cap.maximum, `${rulePath}.cap.maximum`, 0, 100),
+      trigger: oneOf(cap.trigger, `${rulePath}.cap.trigger`, ['failure', 'worst-rating']),
+    } }
+  })
+  unique(rules, (rule) => rule.habitId, `${path}.rules`)
+  return {
+    id: text(row.id, `${path}.id`, true),
+    effectiveFrom: calendarDate(row.effectiveFrom, `${path}.effectiveFrom`),
+    createdAt: timestamp(row.createdAt, `${path}.createdAt`), rules,
+  }
+}
+
 /** Validate and detach all fields before starting a transaction; never normalize history. */
 export function validateBackupSnapshot(value: unknown): BackupSnapshot {
   const root = object(value, 'backup', ['app', 'formatVersion', 'exportedAt', 'data'])
@@ -260,24 +284,30 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
   if (root.formatVersion > BACKUP_FORMAT_VERSION) {
     throw new Error('Эта резервная копия создана более новой версией приложения и пока не поддерживается.')
   }
-  if (root.formatVersion !== 1 && root.formatVersion !== 2 && root.formatVersion !== 3 && root.formatVersion !== BACKUP_FORMAT_VERSION) invalid('formatVersion', 'эта версия формата не поддерживается')
+  if (root.formatVersion !== 1 && root.formatVersion !== 2 && root.formatVersion !== 3 && root.formatVersion !== 4 && root.formatVersion !== BACKUP_FORMAT_VERSION) invalid('formatVersion', 'эта версия формата не поддерживается')
   const formatVersion = root.formatVersion
   const exportedAt = timestamp(root.exportedAt, 'exportedAt')
-  const source = object(root.data, 'data', ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones'])
+  const source = object(root.data, 'data', ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', ...(formatVersion >= 5 ? ['scoringConfigurations'] : [])])
   const data = {
     habits: rows(source.habits, 'data.habits', (value, path) => habit(value, path, formatVersion)),
     habitEntries: rows(source.habitEntries, 'data.habitEntries', habitEntry),
     tasks: rows(source.tasks, 'data.tasks', task),
     goals: rows(source.goals, 'data.goals', goal),
     goalMilestones: rows(source.goalMilestones, 'data.goalMilestones', milestone),
+    scoringConfigurations: formatVersion >= 5 ? rows(source.scoringConfigurations, 'data.scoringConfigurations', scoringConfiguration) : [],
   }
   unique(data.habits, (item) => item.id, 'data.habits')
   unique(data.habitEntries, (item) => JSON.stringify([item.habitId, item.date]), 'data.habitEntries')
   unique(data.tasks, (item) => item.id, 'data.tasks')
   unique(data.goals, (item) => item.id, 'data.goals')
   unique(data.goalMilestones, (item) => item.id, 'data.goalMilestones')
+  unique(data.scoringConfigurations, (item) => item.id, 'data.scoringConfigurations')
   const habits = new Map(data.habits.map((item) => [item.id, item]))
   const goals = new Set(data.goals.map((item) => item.id))
+  for (const [index, configuration] of data.scoringConfigurations.entries()) {
+    try { validateScoringRules(configuration.rules, data.habits) }
+    catch (error) { invalid(`data.scoringConfigurations[${index}].rules`, error instanceof Error ? error.message : 'некорректные правила оценки') }
+  }
   for (const [index, entry] of data.habitEntries.entries()) {
     const parent = habits.get(entry.habitId)
     if (!parent) invalid(`data.habitEntries[${index}].habitId`, 'привычка не найдена в копии')

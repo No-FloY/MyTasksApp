@@ -66,7 +66,7 @@ test('seeds universal habits once and preserves all three boolean states after r
   }
 
   const initial = await readDatabase(page)
-  expect(initial.stores.sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks'])
+  expect(initial.stores.sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
   expect(initial.habits).toHaveLength(24)
   expect(initial.habits.filter((habit) => habit.type === 'boolean')).toHaveLength(17)
   expect(initial.habits).toEqual(expect.arrayContaining([

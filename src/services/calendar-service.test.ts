@@ -170,7 +170,7 @@ describe('calendar month data from existing IndexedDB tables', () => {
     expect(data.entries).toEqual(before)
     expect(data.summaries[selectedDate]).toMatchObject({ status: 'no-data', total: 22, failures: 0 })
     expect(await database.habitEntries.toArray()).toEqual(before)
-    expect(database.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks'])
+    expect(database.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
   })
 
   it('recomputes through liveQuery after a historical write and creates no persisted summaries', async () => {

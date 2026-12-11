@@ -10,5 +10,7 @@ export function legacyBackup() {
     if (habit.id === 'reading') row.archivedAt = '2026-10-20T10:00:00.000Z'
     return row
   })
-  return { app: 'zadachnik', formatVersion: 1, exportedAt: instant.toISOString(), data: { ...data, habits } }
+  return { app: 'zadachnik', formatVersion: 1, exportedAt: instant.toISOString(), data: {
+    habits, habitEntries: data.habitEntries, tasks: data.tasks, goals: data.goals, goalMilestones: data.goalMilestones,
+  } }
 }

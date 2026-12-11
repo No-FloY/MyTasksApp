@@ -99,8 +99,9 @@ describe('task store migration from IndexedDB v2 through the current schema', ()
 
     const current = await openCurrentDatabase(legacy.name)
 
-    expect(current.verno).toBe(9)
-    expect(current.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks'])
+    expect(current.verno).toBe(10)
+    expect(current.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
+    expect(await current.scoringConfigurations.toArray()).toEqual([])
     expect((await current.habits.toArray()).filter((habit) => originalHabits.some((original) => original.id === habit.id)))
       .toStrictEqual(originalHabits.map((habit) => habit.id === 'personal-rating' ? { ...habit, missingDataPolicy: 'manual' } : habit))
     expect(await current.habits.count()).toBe(originalHabits.length + 2)
@@ -136,7 +137,7 @@ describe('task store migration from IndexedDB v2 through the current schema', ()
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const reopened = await openCurrentDatabase(legacy.name)
-      expect(reopened.verno).toBe(9)
+      expect(reopened.verno).toBe(10)
       expect(await reopened.tasks.toArray()).toStrictEqual([completed])
       expect(await reopened.tasks.where('date').equals(thirdDay).toArray()).toStrictEqual([completed])
       expect(await reopened.tasks.where('status').equals('completed').toArray()).toStrictEqual([completed])

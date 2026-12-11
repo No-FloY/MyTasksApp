@@ -7,6 +7,7 @@ import { HABIT_CATEGORIES, getHabitCategory } from '@/models/habit-category'
 import { setHabitArchived } from '@/services/habit-settings-service'
 import { isWeeklyHabit } from '@/services/habit-schedule'
 import { BackupSettings } from './BackupSettings'
+import { ScoringSettings } from './ScoringSettings'
 import { HabitSettingsDialog } from './HabitSettingsDialog'
 import { useSettingsHabits } from './use-settings-habits'
 import '@/features/tasks/tasks.css'
@@ -70,6 +71,7 @@ export default function SettingsPage() {
       {error && <div className="task-read-state task-read-error" role="alert"><AlertCircle size={20} aria-hidden="true" /><p>Не удалось загрузить привычки. Проверьте доступ к локальному хранилищу.</p><Button variant="outline" onClick={retry}>Повторить загрузку привычек</Button></div>}
       {actionError && <p className="task-error" role="alert">{actionError}</p>}
       {message && <p className="settings-feedback" role="status">{message}</p>}
+      {!loading && !error && <ScoringSettings habits={habits} disabled={busy} />}
       {!loading && !error && <div className="settings-habit-groups">
         {[{ archived: false, heading: 'Активные привычки' }, { archived: true, heading: 'Архивированные привычки' }].map(({ archived, heading }) => {
           const items = habits.filter((habit) => (habit.archivedAt !== null) === archived)

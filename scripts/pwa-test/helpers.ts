@@ -18,6 +18,7 @@ export function fixture(): BackupData {
   if (water?.type !== 'amount') throw new Error('Missing water fixture')
   water.target = 2400
   return {
+    scoringConfigurations: [],
     habits,
     habitEntries: [
       { ...stamps, habitId: 'english', date, type: 'boolean', status: 'success', note: 'Сохранить при обновлении PWA' },
@@ -62,7 +63,7 @@ export async function readDatabase(page: Page): Promise<BackupData> {
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const database = request.result
-      const names = ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones']
+      const names = ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', 'scoringConfigurations']
       const transaction = database.transaction(names, 'readonly')
       const reads = names.map((name) => [name, transaction.objectStore(name).getAll()] as const)
       transaction.oncomplete = () => {

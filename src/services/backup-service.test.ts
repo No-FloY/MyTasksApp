@@ -20,7 +20,7 @@ const times = { createdAt, updatedAt }
 function emptyBackup(): BackupSnapshot {
   return {
     app: 'zadachnik', formatVersion: BACKUP_FORMAT_VERSION, exportedAt: updatedAt,
-    data: { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [] },
+    data: { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [] },
   }
 }
 
@@ -49,6 +49,7 @@ function fullBackup(): BackupSnapshot {
   return {
     ...emptyBackup(),
     data: {
+      scoringConfigurations: [],
       habits,
       habitEntries: [
         { habitId: 'english', date: day, type: 'boolean', status: 'success', note: '  Сохранять текст\nбез нормализации  ', ...times },
@@ -100,7 +101,11 @@ function versionOneBackup() {
     delete legacy.booleanMode
     return legacy
   })
-  return { ...snapshot, formatVersion: 1, data: { ...snapshot.data, habits } }
+  return { ...snapshot, formatVersion: 1, data: { ...legacyData(snapshot.data), habits } }
+}
+
+function legacyData(data: BackupData) {
+  return { habits: data.habits, habitEntries: data.habitEntries, tasks: data.tasks, goals: data.goals, goalMilestones: data.goalMilestones }
 }
 
 function withoutPolicy(habit: Habit): Habit {
@@ -115,14 +120,14 @@ describe('backup runtime validation', () => {
     const snapshot = fullBackup()
     snapshot.data.habits.find((habit) => habit.id === 'english')!.missingDataPolicy = 'manual'
     const result = parseBackupJson(JSON.stringify(snapshot))
-    expect(result.formatVersion).toBe(4)
+    expect(result.formatVersion).toBe(5)
     expect(result).toStrictEqual(snapshot)
     expect(result.data.habits.find((habit) => habit.id === 'coffee')).toMatchObject({ booleanMode: 'observation', missingDataPolicy: 'assume_not_occurred' })
   })
 
   it.each([1, 2, 3])('rejects new policy metadata in legacy format %s instead of silently discarding it', (formatVersion) => {
     const snapshot = fullBackup()
-    const source = formatVersion === 1 ? versionOneBackup() : { ...snapshot, data: { ...snapshot.data, habits: snapshot.data.habits.map(withoutPolicy) } }
+    const source = formatVersion === 1 ? versionOneBackup() : { ...snapshot, data: { ...legacyData(snapshot.data), habits: snapshot.data.habits.map(withoutPolicy) } }
     source.data.habits[0] = { ...source.data.habits[0], missingDataPolicy: 'manual' }
     expect(() => parseBackupJson(JSON.stringify({ ...source, formatVersion }))).toThrow('missingDataPolicy')
   })
@@ -152,7 +157,7 @@ describe('backup runtime validation', () => {
   it('explicitly converts version 1 metadata while preserving all original fields and rows', () => {
     const legacy = versionOneBackup()
     const converted = parseBackupJson(JSON.stringify(legacy))
-    expect(converted.formatVersion).toBe(4)
+    expect(converted.formatVersion).toBe(5)
     expect(converted.exportedAt).toBe(legacy.exportedAt)
     expect(converted.data.habits).toHaveLength(12)
     expect(converted.data.habits.map((habit) => habit.id)).toEqual(legacy.data.habits.map((habit) => habit.id))
@@ -219,11 +224,11 @@ describe('backup runtime validation', () => {
   it('imports v2 daily definitions without adding supplementary habits or interpreting their IDs as schedules', () => {
     const fixture = fullBackup()
     const habits = fixture.data.habits.filter((habit) => habit.order < 18).map(withoutPolicy)
-    const converted = parseBackupJson(JSON.stringify({ ...fixture, formatVersion: 2, data: { ...fixture.data, habits, habitEntries: [] } }))
+    const converted = parseBackupJson(JSON.stringify({ ...fixture, formatVersion: 2, data: { ...legacyData(fixture.data), habits, habitEntries: [] } }))
     expect(converted.data.habits).toStrictEqual(habits)
     expect(converted.data.habits).toHaveLength(18)
     expect(converted.data.habits.every((habit) => habit.schedule === undefined)).toBe(true)
-    expect(converted.formatVersion).toBe(4)
+    expect(converted.formatVersion).toBe(5)
   })
 
   it.each([
@@ -240,7 +245,7 @@ describe('backup runtime validation', () => {
   it('rejects schedule metadata in old formats rather than dropping it', () => {
     const fixture = fullBackup()
     fixture.data.habits = fixture.data.habits.map(withoutPolicy)
-    expect(() => parseBackupJson(JSON.stringify({ ...fixture, formatVersion: 2 }))).toThrow('schedule')
+    expect(() => parseBackupJson(JSON.stringify({ ...fixture, data: legacyData(fixture.data), formatVersion: 2 }))).toThrow('schedule')
   })
 
   it.each(['', '{', 'not json', '{"app":'])('rejects invalid JSON %j', (value) => {
@@ -263,7 +268,7 @@ describe('backup runtime validation', () => {
   })
 
   it('explains newer backup versions without attempting to guess their structure', () => {
-    expect(() => parseBackupJson(JSON.stringify({ app: 'zadachnik', formatVersion: 5, exportedAt: updatedAt, data: {} })))
+    expect(() => parseBackupJson(JSON.stringify({ app: 'zadachnik', formatVersion: 6, exportedAt: updatedAt, data: {} })))
       .toThrow('создана более новой версией приложения')
   })
 
@@ -380,6 +385,7 @@ describe('backup export and atomic replacement', () => {
       tasks: await database.tasks.toArray(),
       goals: await database.goals.toArray(),
       goalMilestones: await database.goalMilestones.toArray(),
+      scoringConfigurations: await database.scoringConfigurations.toArray(),
     }
   }
 
@@ -391,18 +397,19 @@ describe('backup export and atomic replacement', () => {
       await database.tasks.bulkAdd(data.tasks)
       await database.goals.bulkAdd(data.goals)
       await database.goalMilestones.bulkAdd(data.goalMilestones)
+      await database.scoringConfigurations.bulkAdd(data.scoringConfigurations)
     })
   }
 
   it('exports a new seeded database with every table, ISO metadata and a separate format version', async () => {
     const snapshot = await service.exportBackup()
     expect(snapshot).toMatchObject({
-      app: 'zadachnik', formatVersion: 4, exportedAt: '2026-10-19T21:30:00.000Z',
+      app: 'zadachnik', formatVersion: 5, exportedAt: '2026-10-19T21:30:00.000Z',
       data: { habitEntries: [], tasks: [], goals: [], goalMilestones: [] },
     })
     expect(snapshot.data.habits).toHaveLength(24)
     expect(snapshot.data).toStrictEqual(await readData())
-    expect(database.verno).toBe(9)
+    expect(database.verno).toBe(10)
   })
 
   it('exports a genuinely empty database without adding seed data', async () => {
@@ -410,20 +417,20 @@ describe('backup export and atomic replacement', () => {
     expect((await service.exportBackup()).data).toStrictEqual(emptyBackup().data)
   })
 
-  it('takes all five export reads inside the same readonly transaction', async () => {
+  it('takes all six export reads inside the same readonly transaction', async () => {
     const transactions: unknown[] = []
-    for (const table of [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones]) {
+    for (const table of [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones, database.scoringConfigurations]) {
       const original = table.toArray.bind(table)
       vi.spyOn(table, 'toArray').mockImplementation(() => {
         const transaction = Dexie.currentTransaction
         expect(transaction?.mode).toBe('readonly')
-        expect(transaction?.storeNames.slice().sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks'])
+        expect(transaction?.storeNames.slice().sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
         transactions.push(transaction)
         return original()
       })
     }
     await service.exportBackup()
-    expect(transactions).toHaveLength(5)
+    expect(transactions).toHaveLength(6)
     expect(new Set(transactions).size).toBe(1)
   })
 
@@ -493,7 +500,7 @@ describe('backup export and atomic replacement', () => {
   })
 
   it('imports empty version 1 user data and current system definitions across reopen', async () => {
-    await service.importBackup({ ...emptyBackup(), formatVersion: 1 })
+    await service.importBackup({ ...emptyBackup(), data: legacyData(emptyBackup().data), formatVersion: 1 })
     database.close()
     await database.open()
     expect(await readData()).toStrictEqual({ ...emptyBackup().data,
@@ -507,7 +514,7 @@ describe('backup export and atomic replacement', () => {
     Object.assign(renamed, { name: 'Моя практика', description: 'Личный текст', archivedAt: updatedAt, category: 'self_development' })
     if (renamed.type === 'amount') Object.assign(renamed, { target: 12, quickActions: [3], manualMode: 'add' })
     const expected = structuredClone(snapshot.data)
-    await service.importBackup({ ...snapshot, formatVersion })
+    await service.importBackup({ ...snapshot, data: legacyData(snapshot.data), formatVersion })
     const actual = await readData()
     expect(actual.habits).toHaveLength(25)
     for (const original of expected.habits) expect(withoutPolicy((await database.habits.get(original.id))!)).toStrictEqual(original)

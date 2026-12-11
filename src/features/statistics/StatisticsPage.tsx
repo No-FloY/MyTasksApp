@@ -16,8 +16,10 @@ import { TaskStatisticsCard } from './TaskStatisticsCard'
 import { GoalStatisticsCard } from './GoalStatisticsCard'
 import { CoffeeStatistics } from './CoffeeStatistics'
 import { StatisticsTabs } from './StatisticsTabs'
+import { StreakHighlights } from './StreakHighlights'
 import { getStatisticsSection, getStatisticsSectionLink } from './statistics-navigation'
 import { useStatistics } from './use-statistics'
+import '@/features/tasks/tasks.css'
 import './statistics.css'
 import './statistics-dashboard.css'
 
@@ -46,6 +48,7 @@ export default function StatisticsPage() {
       </section>
       {selection.error && <p role="alert" className="statistics-input-error">{selection.error} Показана текущая неделя.</p>}
       <PeriodPicker period={selection.period} />
+      {data && !error && <StreakHighlights data={data} />}
       <StatisticsTabs selected={section} onSelect={(selected) => { window.location.hash = getStatisticsSectionLink(window.location.hash, selected) }} />
       {loading && <div className="empty-state" role="status"><LoaderCircle className="spin" aria-hidden="true" /><p>Загружаем статистику…</p></div>}
       {error && <div className="empty-state error-state" role="alert"><AlertCircle aria-hidden="true" /><h2>Не удалось загрузить статистику</h2><p>Проверьте доступ к хранилищу браузера и повторите загрузку.</p><Button onClick={retry}>Повторить загрузку</Button></div>}
