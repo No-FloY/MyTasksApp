@@ -8,6 +8,7 @@ import type { Habit } from '../models/habit'
 import { getLocalDate } from '../lib/local-date'
 import { BACKUP_FORMAT_VERSION, type BackupData, type BackupSnapshot } from '../models/backup'
 import type { Goal } from '../models/goal'
+import type { Desire } from '../models/desire'
 import type { Task } from '../models/task'
 import { BackupService, getBackupFilename, parseBackupJson } from './backup-service'
 
@@ -20,7 +21,7 @@ const times = { createdAt, updatedAt }
 function emptyBackup(): BackupSnapshot {
   return {
     app: 'zadachnik', formatVersion: BACKUP_FORMAT_VERSION, exportedAt: updatedAt,
-    data: { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [] },
+    data: { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [] },
   }
 }
 
@@ -49,7 +50,7 @@ function fullBackup(): BackupSnapshot {
   return {
     ...emptyBackup(),
     data: {
-      scoringConfigurations: [],
+      scoringConfigurations: [], desires: [], preferences: [],
       habits,
       habitEntries: [
         { habitId: 'english', date: day, type: 'boolean', status: 'success', note: '  Сохранять текст\nбез нормализации  ', ...times },
@@ -108,6 +109,18 @@ function legacyData(data: BackupData) {
   return { habits: data.habits, habitEntries: data.habitEntries, tasks: data.tasks, goals: data.goals, goalMilestones: data.goalMilestones }
 }
 
+function purchasedWant(): Desire {
+  const createdDate = getLocalDate(new Date(createdAt))
+  const created = { type: 'created' as const, date: createdDate, at: createdAt, coolingDays: 7 as const }
+  const purchase = { type: 'purchased' as const, date: getLocalDate(new Date(updatedAt)), at: updatedAt, actualPrice: 740 }
+  return {
+    id: 'item', title: 'Наушники', description: 'С проводом', reason: '', url: '', notes: '', group: '',
+    originalCategory: 'want', category: 'necessary', status: 'purchased', estimatedPrice: 900, actualPrice: 740,
+    priority: 'medium', currency: 'EUR', createdDate, deadline: null, ...times,
+    history: [created, { type: 'promoted', date: previousDay, at: '2026-10-18T09:00:00Z' }, purchase],
+  }
+}
+
 function withoutPolicy(habit: Habit): Habit {
   const copy = { ...habit }
   delete copy.missingDataPolicy
@@ -116,11 +129,11 @@ function withoutPolicy(habit: Habit): Habit {
 }
 
 describe('backup runtime validation', () => {
-  it('round-trips explicit policy choices and neutral observation metadata in format 4', () => {
+  it('round-trips explicit policy choices and neutral observation metadata in the current format', () => {
     const snapshot = fullBackup()
     snapshot.data.habits.find((habit) => habit.id === 'english')!.missingDataPolicy = 'manual'
     const result = parseBackupJson(JSON.stringify(snapshot))
-    expect(result.formatVersion).toBe(5)
+    expect(result.formatVersion).toBe(6)
     expect(result).toStrictEqual(snapshot)
     expect(result.data.habits.find((habit) => habit.id === 'coffee')).toMatchObject({ booleanMode: 'observation', missingDataPolicy: 'assume_not_occurred' })
   })
@@ -157,7 +170,7 @@ describe('backup runtime validation', () => {
   it('explicitly converts version 1 metadata while preserving all original fields and rows', () => {
     const legacy = versionOneBackup()
     const converted = parseBackupJson(JSON.stringify(legacy))
-    expect(converted.formatVersion).toBe(5)
+    expect(converted.formatVersion).toBe(6)
     expect(converted.exportedAt).toBe(legacy.exportedAt)
     expect(converted.data.habits).toHaveLength(12)
     expect(converted.data.habits.map((habit) => habit.id)).toEqual(legacy.data.habits.map((habit) => habit.id))
@@ -228,7 +241,7 @@ describe('backup runtime validation', () => {
     expect(converted.data.habits).toStrictEqual(habits)
     expect(converted.data.habits).toHaveLength(18)
     expect(converted.data.habits.every((habit) => habit.schedule === undefined)).toBe(true)
-    expect(converted.formatVersion).toBe(5)
+    expect(converted.formatVersion).toBe(6)
   })
 
   it.each([
@@ -268,7 +281,7 @@ describe('backup runtime validation', () => {
   })
 
   it('explains newer backup versions without attempting to guess their structure', () => {
-    expect(() => parseBackupJson(JSON.stringify({ app: 'zadachnik', formatVersion: 6, exportedAt: updatedAt, data: {} })))
+    expect(() => parseBackupJson(JSON.stringify({ app: 'zadachnik', formatVersion: 7, exportedAt: updatedAt, data: {} })))
       .toThrow('создана более новой версией приложения')
   })
 
@@ -386,6 +399,8 @@ describe('backup export and atomic replacement', () => {
       goals: await database.goals.toArray(),
       goalMilestones: await database.goalMilestones.toArray(),
       scoringConfigurations: await database.scoringConfigurations.toArray(),
+      desires: await database.desires.toArray(),
+      preferences: await database.preferences.toArray(),
     }
   }
 
@@ -398,18 +413,20 @@ describe('backup export and atomic replacement', () => {
       await database.goals.bulkAdd(data.goals)
       await database.goalMilestones.bulkAdd(data.goalMilestones)
       await database.scoringConfigurations.bulkAdd(data.scoringConfigurations)
+      await database.desires.bulkAdd(data.desires)
+      await database.preferences.bulkAdd(data.preferences)
     })
   }
 
   it('exports a new seeded database with every table, ISO metadata and a separate format version', async () => {
     const snapshot = await service.exportBackup()
     expect(snapshot).toMatchObject({
-      app: 'zadachnik', formatVersion: 5, exportedAt: '2026-10-19T21:30:00.000Z',
+      app: 'zadachnik', formatVersion: 6, exportedAt: '2026-10-19T21:30:00.000Z',
       data: { habitEntries: [], tasks: [], goals: [], goalMilestones: [] },
     })
     expect(snapshot.data.habits).toHaveLength(24)
     expect(snapshot.data).toStrictEqual(await readData())
-    expect(database.verno).toBe(10)
+    expect(database.verno).toBe(11)
   })
 
   it('exports a genuinely empty database without adding seed data', async () => {
@@ -417,20 +434,85 @@ describe('backup export and atomic replacement', () => {
     expect((await service.exportBackup()).data).toStrictEqual(emptyBackup().data)
   })
 
-  it('takes all six export reads inside the same readonly transaction', async () => {
+  it('retains the complete decision history, currencies and preferences across import and reopen', async () => {
+    const snapshot = fullBackup()
+    snapshot.data.desires.push(purchasedWant())
+    snapshot.data.preferences.push({ id: 'wishlist', coolingDays: 30 })
+    await service.importBackup(snapshot)
+    const saved = await service.exportBackup()
+    expect(saved.data.desires).toEqual(snapshot.data.desires)
+    expect(saved.data.preferences).toEqual(snapshot.data.preferences)
+    await service.importBackup(parseBackupJson(JSON.stringify(saved)))
+    database.close()
+    await database.open()
+    expect((await service.exportBackup()).data).toEqual(saved.data)
+  })
+
+  it('imports genuine v5 scoring rules and restores the default wishlist state without creating history', async () => {
+    const data = fullBackup().data
+    data.desires = [purchasedWant()]
+    data.preferences = [{ id: 'wishlist', coolingDays: 3 }]
+    await fillDatabase(data)
+    const scoring = [{ id: 'old-rule', createdAt, effectiveFrom: previousDay, rules: [{ habitId: 'english', weight: 2 }] }]
+    const v5 = { app: 'zadachnik', formatVersion: 5, exportedAt: updatedAt, data: {
+      ...legacyData(data), habits: data.habits.filter((habit) => habit.id !== 'coffee'), scoringConfigurations: scoring,
+    } }
+    await service.importBackup(v5)
+    expect(await database.scoringConfigurations.toArray()).toEqual(scoring)
+    expect(await database.habits.get('coffee')).toMatchObject({ booleanMode: 'observation' })
+    expect(await database.habitEntries.count()).toBe(data.habitEntries.length)
+    expect(await database.desires.toArray()).toEqual([])
+    expect(await database.preferences.toArray()).toEqual([])
+    const after = await readData()
+    await service.importBackup(v5)
+    expect(await readData()).toEqual(after)
+  })
+
+  it('rolls back changes to all eight stores when the last preference write fails', async () => {
+    const existing = fullBackup().data
+    existing.desires = [purchasedWant()]
+    existing.preferences = [{ id: 'wishlist', coolingDays: 30 }]
+    existing.scoringConfigurations = [{ id: 'existing', createdAt, effectiveFrom: day, rules: [] }]
+    await fillDatabase(existing)
+    const original = await readData()
+    const incoming = emptyBackup()
+    incoming.data.preferences.push({ id: 'wishlist', coolingDays: 3 })
+    vi.spyOn(database.preferences, 'bulkAdd').mockRejectedValueOnce(new Error('quota exceeded'))
+    await expect(service.importBackup(incoming)).rejects.toThrow('quota exceeded')
+    expect(await readData()).toStrictEqual(original)
+  })
+
+  it('rejects invalid decision histories, prices, settings and duplicate IDs without modifying storage', async () => {
+    const existing = fullBackup().data
+    existing.desires = [purchasedWant()]
+    existing.preferences = [{ id: 'wishlist', coolingDays: 14 }]
+    await fillDatabase(existing)
+    const before = await service.exportBackup()
+    const item = existing.desires[0]!
+    for (const change of [
+      { desires: [item, item] }, { desires: [{ ...item, history: item.history.slice(1) }] },
+      { desires: [{ ...item, actualPrice: -1 }] }, { preferences: [{ id: 'wishlist', coolingDays: 4 }] },
+      { preferences: [...existing.preferences, ...existing.preferences] }, { desires: undefined },
+    ]) {
+      await expect(service.importBackup({ ...before, data: { ...before.data, ...change } })).rejects.toThrow()
+      expect(await readData()).toEqual(before.data)
+    }
+  })
+
+  it('takes all eight export reads inside the same readonly transaction', async () => {
     const transactions: unknown[] = []
-    for (const table of [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones, database.scoringConfigurations]) {
+    for (const table of [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones, database.scoringConfigurations, database.desires, database.preferences]) {
       const original = table.toArray.bind(table)
       vi.spyOn(table, 'toArray').mockImplementation(() => {
         const transaction = Dexie.currentTransaction
         expect(transaction?.mode).toBe('readonly')
-        expect(transaction?.storeNames.slice().sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
+        expect(transaction?.storeNames.slice().sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
         transactions.push(transaction)
         return original()
       })
     }
     await service.exportBackup()
-    expect(transactions).toHaveLength(6)
+    expect(transactions).toHaveLength(8)
     expect(new Set(transactions).size).toBe(1)
   })
 
@@ -480,6 +562,7 @@ describe('backup export and atomic replacement', () => {
     const converted = parseBackupJson(JSON.stringify(legacy))
     await service.importBackup(legacy)
     const sortByKey = (data: BackupData) => ({
+      ...data,
       habits: [...data.habits].sort((a, b) => a.id.localeCompare(b.id)),
       habitEntries: [...data.habitEntries].sort((a, b) => a.habitId.localeCompare(b.habitId) || a.date.localeCompare(b.date)),
       tasks: [...data.tasks].sort((a, b) => a.id.localeCompare(b.id)),

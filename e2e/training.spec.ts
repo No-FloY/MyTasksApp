@@ -187,7 +187,7 @@ test('records categorized training, computes transparent scores, edits history/s
   const file = await (await downloadEvent).path()
   if (!file) throw new Error('Missing backup download')
   const backup = JSON.parse(await readFile(file, 'utf8'))
-  expect(backup.formatVersion).toBe(5)
+  expect(backup.formatVersion).toBe(6)
   expect(backup.data).toEqual(categorized)
   await page.getByLabel('Файл резервной копии', { exact: true }).setInputFiles(file)
   await page.getByRole('button', { name: 'Продолжить импорт', exact: true }).click()

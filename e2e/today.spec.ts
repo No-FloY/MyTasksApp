@@ -66,7 +66,7 @@ test('seeds universal habits once and preserves all three boolean states after r
   }
 
   const initial = await readDatabase(page)
-  expect(initial.stores.sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
+  expect(initial.stores.sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
   expect(initial.habits).toHaveLength(24)
   expect(initial.habits.filter((habit) => habit.type === 'boolean')).toHaveLength(17)
   expect(initial.habits).toEqual(expect.arrayContaining([
@@ -180,14 +180,14 @@ test('handles a browser without the IndexedDB API', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Успех', exact: true })).toHaveCount(0)
 })
 
-test('keeps all six navigation items usable on a narrow screen without horizontal overflow', async ({ page }) => {
+test('keeps all seven navigation items usable on a narrow screen without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/')
   await expect(habitCard(page)).toBeVisible()
   const navigation = page.getByRole('navigation', { name: 'Разделы приложения' })
-  await expect(navigation.getByRole('link')).toHaveCount(6)
+  await expect(navigation.getByRole('link')).toHaveCount(7)
 
-  for (const name of ['Календарь', 'Задачи', 'Цели', 'Статистика', 'Настройки']) {
+  for (const name of ['Календарь', 'Задачи', 'Цели', 'Статистика', 'Желания и покупки', 'Настройки']) {
     await navigation.getByRole('link', { name, exact: true }).click()
     await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
     if (name === 'Статистика') {
@@ -199,6 +199,8 @@ test('keeps all six navigation items usable on a narrow screen without horizonta
       await expect(page.getByRole('button', { name: 'Добавить задачу', exact: true })).toBeVisible()
     } else if (name === 'Цели') {
       await expect(page.getByRole('button', { name: 'Добавить цель', exact: true })).toBeVisible()
+    } else if (name === 'Желания и покупки') {
+      await expect(navigation.getByRole('link', { name, exact: true })).toHaveAttribute('href', '#desires')
     } else {
       await expect(page.getByRole('region', { name: 'Активные привычки', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Скачать резервную копию', exact: true })).toBeEnabled()

@@ -110,18 +110,23 @@ export async function applyUpdate(): Promise<void> {
       const channel = new MessageChannel()
       const cleanup = () => {
         window.clearTimeout(timeout)
-        navigator.serviceWorker.removeEventListener('controllerchange', controlled)
+        navigator.serviceWorker.removeEventListener('controllerchange', reloadWhenReady)
+        waiting.removeEventListener('statechange', reloadWhenReady)
         channel.port1.close()
       }
       const fail = (message: string) => { cleanup(); reject(new Error(message)) }
-      const controlled = () => {
+      const reloadWhenReady = () => {
+        // A controller change may precede the end of Workbox's activate event.
+        // Wait for this specific worker in either event order before navigating.
+        if (waiting.state !== 'activated' || navigator.serviceWorker.controller !== waiting) return
         cleanup()
         resolve()
         // Only this consenting window reloads. Initial installation never reloads.
         window.location.reload()
       }
       const timeout = window.setTimeout(() => fail('Не удалось завершить обновление. Попробуйте ещё раз.'), 30_000)
-      navigator.serviceWorker.addEventListener('controllerchange', controlled)
+      navigator.serviceWorker.addEventListener('controllerchange', reloadWhenReady)
+      waiting.addEventListener('statechange', reloadWhenReady)
       channel.port1.onmessage = (event: MessageEvent<{ ok: boolean; reason?: string }>) => {
         if (event.data.ok) return // Activation/control, not the message, is the reload boundary.
         fail(event.data.reason === 'other-windows'

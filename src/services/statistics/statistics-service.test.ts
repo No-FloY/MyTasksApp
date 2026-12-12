@@ -128,7 +128,7 @@ describe('statistics snapshot from IndexedDB', () => {
     await database.delete()
   })
 
-  it('reads both range boundaries and preserves all six source stores without saved aggregates', async () => {
+  it('reads both range boundaries and preserves all source stores without saved aggregates', async () => {
     await database.habitEntries.bulkPut([
       booleanEntry('2026-09-30', 'failure'), booleanEntry('2026-10-01', 'success'),
       booleanEntry('2026-10-16', 'success'), booleanEntry('2026-10-17', 'failure'),
@@ -149,8 +149,8 @@ describe('statistics snapshot from IndexedDB', () => {
     expect(result.tasks).toMatchObject({ tasksDue: 2, failed: 1, completedOnTime: 1, onTimeRate: 50 })
     expect(result.goals).toMatchObject({ activeGoals: 1, averageProgress: 100 })
     expect(await Promise.all(database.tables.map((table) => table.toArray()))).toEqual(before)
-    expect(database.verno).toBe(10)
-    expect(database.tables.map((table) => table.name).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'scoringConfigurations', 'tasks'])
+    expect(database.verno).toBe(11)
+    expect(database.tables.map((table) => table.name).sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
   })
 
   it('retains archived histories and omits habits that did not exist during the selected period', async () => {

@@ -1,0 +1,21 @@
+.desire-analytics { color: #3e503f; min-width: 0; }
+.desire-period { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: 1rem; }
+.desire-period label { display: grid; gap: .3rem; font-size: .85rem; min-width: 0; }
+.desire-period :is(select,input,button) { min-height: 44px; max-width: 100%; padding: .5rem .75rem; background: white; border: 1px solid #cbd6c7; border-radius: 8px; color: inherit; font: inherit; }
+.desire-period p { align-self: center; margin: 0; font-size: .85rem; }
+.desire-analysis-grid { display: grid; gap: 12px; }
+.desire-analysis-card { padding: clamp(14px, 2vw, 22px); min-width: 0; border: 1px solid #dfe5da; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.desire-analysis-card h3 { margin: 0 0 .75rem; font-size: 1rem; }
+.desire-figure { display: block; font-size: clamp(22px, 3vw, 34px); font-weight: 600; line-height: 1.25; }
+.desire-analysis-card p { margin: .5rem 0; font-size: .85rem; line-height: 1.55; color: #62705c; }
+.desire-analysis-card dl { margin: .4rem 0; }
+.desire-analysis-card dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .3rem 0; font-size: .85rem; }
+.desire-analysis-card dd { margin: 0; white-space: nowrap; font-weight: 600; }
+.desire-analysis-card summary { min-height: 44px; padding-block: 12px; cursor: pointer; font-size: .85rem; }
+.desire-outcomes { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.desire-outcomes dl { flex: 1 1 140px; }
+.desire-outcomes i { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-right: .4rem; }
+.desire-analysis-card table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.desire-analysis-card :is(th,td) { text-align: left; padding-block: .3rem; border-bottom: 1px solid #edf0ea; }
+.desire-bars { min-width: 0; height: 170px; }
+@media (min-width: 760px) { .desire-analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }

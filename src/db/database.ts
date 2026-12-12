@@ -5,6 +5,7 @@ import type { HabitEntry } from '../models/habit-entry'
 import type { Task } from '../models/task'
 import type { Goal, GoalMilestone } from '../models/goal'
 import type { ScoringConfiguration } from '../models/scoring'
+import type { AppPreference, Desire } from '../models/desire'
 import { createInitialHabits, createStageTenAdditionalHabits, createSweetsHabit } from './seed'
 import { getInitialDurationRanges } from './duration-defaults'
 import { backfillHabitDefinitions, type LegacyHabit } from './habit-backfill'
@@ -17,6 +18,8 @@ export class TaskTrackerDatabase extends Dexie {
   goals!: Table<Goal, string>
   goalMilestones!: Table<GoalMilestone, string>
   scoringConfigurations!: Table<ScoringConfiguration, string>
+  desires!: Table<Desire, string>
+  preferences!: Table<AppPreference, string>
 
   constructor(name: string = 'zadachnik') {
     super(name)
@@ -130,6 +133,12 @@ export class TaskTrackerDatabase extends Dexie {
       goals: 'id, status, deadline',
       goalMilestones: 'id, goalId, [goalId+order]',
       scoringConfigurations: 'id, effectiveFrom, createdAt',
+    })
+
+    // Dexie retains the v10 stores. Both new stores start empty on upgrade and creation.
+    this.version(11).stores({
+      desires: 'id, category, status, createdDate',
+      preferences: 'id',
     })
 
     // populate runs once, in the creation transaction. Reopening never resets data.

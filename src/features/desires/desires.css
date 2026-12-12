@@ -1,0 +1,54 @@
+.desires-page, .desires-page section, .desire-dialog fieldset { min-width: 0; }
+.desires-page { max-width: 1080px; }
+.desires-page .tasks-page-heading { margin-bottom: 20px; }
+.desire-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; margin-bottom: 25px; padding: 4px; background: #eaf0e4; border: 1px solid #dfe7d8; border-radius: 12px; }
+.desire-tabs button { min-width: 0; min-height: 44px; padding: 6px 2px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #53664d; font: inherit; font-size: 12px; font-weight: 500; }
+.desire-tabs button[aria-selected=true] { border-color: #d7e1d0; background: #fff; color: #2e5440; box-shadow: 0 1px 3px #2943310e; }
+.desire-feedback { color: #405f44; margin: 0 0 14px; font-size: 13px; overflow-wrap: anywhere; }
+.desire-list-title { display: flex; align-items: baseline; gap: 9px; margin-bottom: 13px; }
+.desire-list-title h2 { font-size: 20px; font-weight: 600; margin: 0; color: #344c39; }
+.desire-list-title > span { font-size: 14px; color: #77876c; }
+.desire-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; align-items: start; }
+.desire-list > li { min-width: 0; }
+.desire-card { background: white; border: 1px solid #dfe6d9; border-radius: 14px; padding: 17px 14px 12px; overflow-wrap: anywhere; }
+.desire-card-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.desire-card-heading h3 { margin: 0; min-width: 0; flex: 1 1 125px; color: #354d3a; font-weight: 650; font-size: 17px; line-height: 1.4; }
+.desire-price { color: #3b5f46; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.desire-card-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 11px; margin-top: 6px; font-size: 12px; color: #66745d; }
+.desire-cooling { margin: 14px 0 2px; padding: 10px 12px; border-radius: 8px; background: #f3f6ee; }
+.desire-cooling-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 9px; color: #445d41; font-size: 12px; }
+.desire-cooling-heading strong { font-weight: 600; }
+.desire-cooling progress { appearance: none; display: block; width: 100%; height: 5px; background: #dfe6d8; border: 0; border-radius: 8px; margin: 8px 0 6px; color: #698459; }
+.desire-cooling progress::-webkit-progress-bar { background: #dfe6d8; border-radius: 8px; }
+.desire-cooling progress::-webkit-progress-value { background: #698459; border-radius: 8px; }
+.desire-cooling progress::-moz-progress-bar { background: #698459; border-radius: 8px; }
+.desire-cooling p, .desire-hint, .desire-outcome { margin: 0; font-size: 12px; line-height: 1.55; color: #5c6e54; }
+.desire-outcome { margin-top: 12px; }
+.desire-outcome span { display: block; }
+.desire-detail summary, .desire-extra-fields summary { cursor: pointer; min-height: 44px; padding: 12px 0; color: #466548; font-size: 13px; }
+.desire-detail dl { margin: 0; font-size: 13px; }
+.desire-detail dl > div { margin-bottom: 7px; }
+.desire-detail dt { color: #65735d; font-size: 12px; }
+.desire-detail dd { margin: 2px 0 0; white-space: pre-wrap; }
+.desire-detail dd a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; text-decoration: underline; }
+.desire-detail ol { list-style: none; padding: 0; margin: 12px 0; border-top: 1px solid #e6ecdf; }
+.desire-detail li { display: flex; flex-wrap: wrap; gap: 3px 11px; margin-top: 7px; font-size: 12px; }
+.desire-detail li time { color: #62735b; }
+.desire-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.desire-actions button { min-height: 44px; white-space: normal; }
+.desire-actions button:disabled { cursor: default; }
+.desire-dialog fieldset { border: 0; margin: 0; }
+.desire-extra-fields { border-top: 1px solid #e6ecdf; }
+.desire-extra-fields > div { display: grid; gap: 12px; }
+.desire-extra-fields textarea { min-height: 64px; }
+.cooling-settings { margin: 23px 0; }
+.cooling-settings h2 { margin: 0 0 10px; font-size: 19px; font-weight: 600; color: #42533c; }
+.cooling-settings label { display: block; margin-bottom: 6px; font-size: 13px; color: #42533c; }
+.cooling-settings select { min-height: 44px; border: 1px solid #dce3d4; border-radius: 8px; padding: 6px 10px; min-width: 140px; color: #354a2e; background: #fff; font: inherit; font-size: 16px; }
+.cooling-settings p { margin: 8px 0; }
+@media (min-width: 620px) {
+  .desire-tabs { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .desire-tabs button { font-size: 14px; }
+  .desire-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .desire-card { padding: 19px 16px 14px; }
+}

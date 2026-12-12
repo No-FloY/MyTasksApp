@@ -171,7 +171,7 @@ describe('scoring history and backup persistence', () => {
     expect(await db.scoringConfigurations.count()).toBe(0)
     expect(await db.habitEntries.count()).toBe(0)
   })
-  it('rolls back all six tables when scoring history cannot be imported', async () => {
+  it('rolls back all eight tables when scoring history cannot be imported', async () => {
     const db = await database(), service = new BackupService(db)
     const before = await service.exportBackup()
     const incoming = structuredClone(before)
@@ -190,7 +190,7 @@ describe('scoring history and backup persistence', () => {
     await legacy.table('habitEntries').add(entries[0]!)
     legacy.close()
     const current = new TaskTrackerDatabase(name); opened.push(current); await current.open()
-    expect(current.verno).toBe(10)
+    expect(current.verno).toBe(11)
     expect(await current.habits.toArray()).toEqual([base])
     expect(await current.habitEntries.toArray()).toEqual([entries[0]])
     expect(await current.scoringConfigurations.toArray()).toEqual([])

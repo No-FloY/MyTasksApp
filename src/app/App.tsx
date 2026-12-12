@@ -8,6 +8,7 @@ const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage'))
 const TasksPage = lazy(() => import('@/features/tasks/TasksPage'))
 const GoalsPage = lazy(() => import('@/features/goals/GoalsPage'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
+const DesiresPage = lazy(() => import('@/features/desires/DesiresPage'))
 
 export default function App() {
   const currentPage = useCurrentPage()
@@ -22,6 +23,8 @@ export default function App() {
             ? <Suspense fallback={<p role="status">Загружаем задачи…</p>}><TasksPage /></Suspense>
           : currentPage === 'goals'
             ? <Suspense fallback={<p role="status">Загружаем цели…</p>}><GoalsPage /></Suspense>
+          : currentPage === 'desires'
+            ? <Suspense fallback={<p role="status">Загружаем желания и покупки…</p>}><DesiresPage /></Suspense>
         : <Suspense fallback={<p role="status">Загружаем настройки…</p>}><SettingsPage /></Suspense>}
     </AppLayout>
   )

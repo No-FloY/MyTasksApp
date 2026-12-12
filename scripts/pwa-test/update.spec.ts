@@ -1,7 +1,8 @@
 import { devices, expect, test } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { startDeployment } from './deployment'
-import { downloadBackup, expectNoOverflow, instant, readDatabase, restoreBackup, seed, waitForServiceWorker } from './helpers'
+import { downloadBackup, expectNoOverflow, fixture, instant, readDatabase, restoreBackup, seed, waitForServiceWorker } from './helpers'
+import { getLocalDate } from '../../src/lib/local-date'
 import { legacyBackup } from './legacy-backup'
 
 test('detects a real second build and updates only after consent and closing another window, preserving IndexedDB', async ({ browser, browserName }) => {
@@ -16,7 +17,15 @@ test('detects a real second build and updates only after consent and closing ano
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.clock.setFixedTime(instant)
-    await seed(page)
+    const data = fixture()
+    const localDate = getLocalDate(instant)
+    const at = instant.toISOString()
+    data.desires = [{ id: 'pwa-dream', title: 'Студия для звукозаписи', description: '', reason: '', url: '', notes: '',
+      category: 'dream', originalCategory: 'dream', status: 'active', estimatedPrice: 8900, actualPrice: null,
+      currency: 'RUB', priority: 'medium', group: '', deadline: null, createdAt: at, updatedAt: at, createdDate: localDate,
+      history: [{ type: 'created', date: localDate, at }] }]
+    data.preferences = [{ id: 'wishlist', coolingDays: 14 }]
+    await seed(page, data)
     const exercise = page.locator('[data-amount-habit-id="push-ups"]')
     await exercise.getByRole('button', { name: /^\+10/ }).click()
     await expect(exercise.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '10')
@@ -37,6 +46,8 @@ test('detects a real second build and updates only after consent and closing ano
     await scoring.getByRole('button', { name: 'Сохранить правила', exact: true }).click()
     await expect(scoring).toHaveCount(0)
     const before = await readDatabase(page)
+    expect(before.desires).toEqual(data.desires)
+    expect(before.preferences).toEqual(data.preferences)
     expect(before.scoringConfigurations).toEqual([expect.objectContaining({ effectiveFrom: '2026-10-23',
       rules: expect.arrayContaining([expect.objectContaining({ habitId: 'english', weight: 2 })]) })])
     const originalURL = page.url()
@@ -114,16 +125,25 @@ test('detects a real second build and updates only after consent and closing ano
     await reopened.goto('/#settings')
     await expect(reopened.getByRole('heading', { name: /^Настройки/, level: 1 })).toBeVisible()
     expect(await readDatabase(reopened)).toEqual(before)
+    await expect(reopened.getByLabel('Период обдумывания хотелки')).toHaveValue('14')
     await reopened.getByRole('button', { name: 'Настроить оценку', exact: true }).click()
     const offlineScoring = reopened.getByRole('dialog', { name: 'Система оценки', exact: true })
     await expect(offlineScoring.getByLabel('Приоритет: Английский каждый день', { exact: true })).toHaveValue('2')
     await offlineScoring.getByRole('button', { name: 'Отмена', exact: true }).click()
     const backup = await downloadBackup(reopened)
-    expect(backup.formatVersion).toBe(5)
+    expect(backup.formatVersion).toBe(6)
     expect(backup.data).toEqual(before)
     await restoreBackup(reopened, backup)
     await reopened.reload()
     expect(await readDatabase(reopened)).toEqual(before)
+    await reopened.goto('/#desires?view=dream')
+    await expect(reopened.getByRole('heading', { name: /Желания и покупки/, level: 1 })).toBeVisible()
+    await expect(reopened.getByText('Студия для звукозаписи', { exact: true })).toBeVisible()
+    await reopened.getByRole('button', { name: 'Отказаться', exact: true }).click()
+    const cancellation = reopened.getByRole('dialog', { name: 'Отказаться от желания' })
+    await cancellation.getByLabel('Причина отказа').selectOption({ label: 'Нашёл альтернативу' })
+    await cancellation.getByRole('button', { name: 'Подтвердить отказ' }).click()
+    await expect(reopened.getByRole('tab', { name: 'Отменённые' })).toHaveAttribute('aria-selected', 'true')
     await reopened.goto('/#today')
     const offlineExercise = reopened.locator('[data-amount-habit-id="push-ups"]')
     await offlineExercise.getByRole('button', { name: /^\+10/ }).click()
@@ -141,6 +161,9 @@ test('detects a real second build and updates only after consent and closing ano
     await expect(reopened.locator('[data-habit-id="cleaning"]').getByRole('button', { name: 'Не выполнено', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await reopened.reload()
     const offline = await readDatabase(reopened)
+    expect(offline.desires).toEqual([{ ...before.desires[0], status: 'cancelled', updatedAt: at,
+      history: [...data.desires[0]!.history, { type: 'cancelled', date: localDate, at, reason: 'alternative' }] }])
+    expect(offline.preferences).toEqual(before.preferences)
     expect(offline.habitEntries.find((entry) => entry.habitId === 'push-ups')).toMatchObject({ value: 130 })
     expect(offline.habitEntries.find((entry) => entry.habitId === 'no-alcohol')).toMatchObject({ status: 'failure' })
     expect(offline.habitEntries.find((entry) => entry.habitId === 'no-sweets')).toMatchObject({ status: 'failure' })
@@ -167,10 +190,15 @@ test('detects a real second build and updates only after consent and closing ano
     // Restore a genuine old snapshot while the actual origin remains stopped.
     // Current system definitions are restored atomically without inventing history.
     await reopened.goto('/#settings')
+    const offlineBackup = await downloadBackup(reopened)
+    expect(offlineBackup.data).toEqual(offline)
     const legacy = legacyBackup()
     await restoreBackup(reopened, legacy)
     const restored = await readDatabase(reopened)
     expect(restored.scoringConfigurations).toEqual([])
+    expect(restored.desires).toEqual([])
+    expect(restored.preferences).toEqual([])
+    await expect(reopened.getByLabel('Период обдумывания хотелки')).toHaveValue('7')
     expect(restored.habits).toHaveLength(24)
     expect(new Set(restored.habits.map((habit) => habit.id)).size).toBe(24)
     expect(restored.habitEntries).toEqual(expect.arrayContaining(legacy.data.habitEntries))
@@ -191,10 +219,14 @@ test('detects a real second build and updates only after consent and closing ano
     const migrated = await readDatabase(reopened)
     expect(migrated.habitEntries).toHaveLength(legacy.data.habitEntries.length + 2)
     const currentBackup = await downloadBackup(reopened)
-    expect(currentBackup.formatVersion).toBe(5)
+    expect(currentBackup.formatVersion).toBe(6)
     await restoreBackup(reopened, currentBackup)
     await reopened.reload()
     expect(await readDatabase(reopened)).toEqual(migrated)
+    await restoreBackup(reopened, offlineBackup)
+    await reopened.reload()
+    expect(await readDatabase(reopened)).toEqual(offline)
+    await expect(reopened.getByLabel('Период обдумывания хотелки')).toHaveValue('14')
     expect(errors).toEqual([])
   } finally {
     await context.close()

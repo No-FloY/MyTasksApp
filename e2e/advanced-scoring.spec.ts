@@ -50,7 +50,7 @@ test('applies dated priorities and a cap today, preserves yesterday, and restore
   await editor.getByRole('button', { name: 'Сохранить правила', exact: true }).click()
   await expect(editor).toHaveCount(0)
   const saved = await downloadBackup(page)
-  expect(saved.formatVersion).toBe(5)
+  expect(saved.formatVersion).toBe(6)
   expect(saved.data.scoringConfigurations).toHaveLength(1)
   expect(saved.data.scoringConfigurations[0]).toMatchObject({ effectiveFrom: '2026-10-23', rules: expect.arrayContaining([
     { habitId: 'reading', weight: 3, cap: { maximum: 40, trigger: 'failure' } },

@@ -6,6 +6,7 @@ import type { Goal, GoalMilestone } from '../models/goal'
 import type { Habit } from '../models/habit'
 import { BOOLEAN_HABIT_MODES, MISSING_DATA_POLICIES } from '../models/habit-policy'
 import { validateScoringRules } from './scoring-configuration'
+import { validateDesire, validatePreference } from './desire-validation'
 import type { HabitSchedule } from '../models/habit-schedule'
 import { getHabitCategory, HABIT_CATEGORIES } from '../models/habit-category'
 import type { HabitEntry } from '../models/habit-entry'
@@ -126,7 +127,7 @@ function schedule(value: unknown, path: string): HabitSchedule {
   return { type, days }
 }
 
-function habit(value: unknown, path: string, formatVersion: 1 | 2 | 3 | 4 | 5): Habit {
+function habit(value: unknown, path: string, formatVersion: number): Habit {
   const baseKeys = ['id', 'name', 'description', 'order', 'createdAt', 'updatedAt', 'archivedAt', 'type', ...(formatVersion >= 2 ? ['category'] : []), ...(formatVersion >= 3 ? ['schedule'] : []), ...(formatVersion >= 4 ? ['missingDataPolicy'] : [])]
   const booleanKeys = formatVersion >= 4 ? ['booleanMode'] : []
   const amountKeys = ['unit', 'target', ...(formatVersion >= 2 ? ['quickActions', 'manualMode'] : [])]
@@ -284,10 +285,11 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
   if (root.formatVersion > BACKUP_FORMAT_VERSION) {
     throw new Error('Эта резервная копия создана более новой версией приложения и пока не поддерживается.')
   }
-  if (root.formatVersion !== 1 && root.formatVersion !== 2 && root.formatVersion !== 3 && root.formatVersion !== 4 && root.formatVersion !== BACKUP_FORMAT_VERSION) invalid('formatVersion', 'эта версия формата не поддерживается')
+  if (root.formatVersion < 1) invalid('formatVersion', 'эта версия формата не поддерживается')
   const formatVersion = root.formatVersion
   const exportedAt = timestamp(root.exportedAt, 'exportedAt')
-  const source = object(root.data, 'data', ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', ...(formatVersion >= 5 ? ['scoringConfigurations'] : [])])
+  const source = object(root.data, 'data', ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones',
+    ...(formatVersion >= 5 ? ['scoringConfigurations'] : []), ...(formatVersion >= 6 ? ['desires', 'preferences'] : [])])
   const data = {
     habits: rows(source.habits, 'data.habits', (value, path) => habit(value, path, formatVersion)),
     habitEntries: rows(source.habitEntries, 'data.habitEntries', habitEntry),
@@ -295,6 +297,8 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
     goals: rows(source.goals, 'data.goals', goal),
     goalMilestones: rows(source.goalMilestones, 'data.goalMilestones', milestone),
     scoringConfigurations: formatVersion >= 5 ? rows(source.scoringConfigurations, 'data.scoringConfigurations', scoringConfiguration) : [],
+    desires: formatVersion >= 6 ? rows(source.desires, 'data.desires', validateDesire) : [],
+    preferences: formatVersion >= 6 ? rows(source.preferences, 'data.preferences', validatePreference) : [],
   }
   unique(data.habits, (item) => item.id, 'data.habits')
   unique(data.habitEntries, (item) => JSON.stringify([item.habitId, item.date]), 'data.habitEntries')
@@ -302,6 +306,8 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
   unique(data.goals, (item) => item.id, 'data.goals')
   unique(data.goalMilestones, (item) => item.id, 'data.goalMilestones')
   unique(data.scoringConfigurations, (item) => item.id, 'data.scoringConfigurations')
+  unique(data.desires, (item) => item.id, 'data.desires')
+  unique(data.preferences, (item) => item.id, 'data.preferences')
   const habits = new Map(data.habits.map((item) => [item.id, item]))
   const goals = new Set(data.goals.map((item) => item.id))
   for (const [index, configuration] of data.scoringConfigurations.entries()) {

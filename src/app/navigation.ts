@@ -4,6 +4,7 @@ import {
   CircleCheck,
   ListTodo,
   Settings2,
+  ShoppingBag,
   Target,
 } from 'lucide-react'
 
@@ -14,6 +15,7 @@ export const navigation = [
   { id: 'goals', label: 'Цели', icon: Target },
   { id: 'statistics', label: 'Статистика', icon: ChartNoAxesCombined },
   { id: 'settings', label: 'Настройки', icon: Settings2 },
+  { id: 'desires', label: 'Желания и покупки', icon: ShoppingBag },
 ] as const
 
 export type PageId = (typeof navigation)[number]['id']

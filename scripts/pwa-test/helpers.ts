@@ -18,7 +18,7 @@ export function fixture(): BackupData {
   if (water?.type !== 'amount') throw new Error('Missing water fixture')
   water.target = 2400
   return {
-    scoringConfigurations: [],
+    scoringConfigurations: [], desires: [], preferences: [],
     habits,
     habitEntries: [
       { ...stamps, habitId: 'english', date, type: 'boolean', status: 'success', note: 'Сохранить при обновлении PWA' },
@@ -34,7 +34,7 @@ export function fixture(): BackupData {
   }
 }
 
-export async function seed(page: Page) {
+export async function seed(page: Page, data = fixture()) {
   await page.goto('/#today')
   await expect(page.locator('[data-amount-habit-id="water"]')).toBeVisible()
   // Every caller owns an isolated Playwright context, never the user's browser profile.
@@ -52,7 +52,7 @@ export async function seed(page: Page) {
       transaction.oncomplete = () => { database.close(); resolve() }
       transaction.onabort = () => { database.close(); reject(transaction.error) }
     }
-  }), fixture())
+  }), data)
   await page.reload()
   await expect(page.locator('[data-amount-habit-id="water"]').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25')
 }
@@ -63,7 +63,7 @@ export async function readDatabase(page: Page): Promise<BackupData> {
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const database = request.result
-      const names = ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', 'scoringConfigurations']
+      const names = ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', 'scoringConfigurations', 'desires', 'preferences']
       const transaction = database.transaction(names, 'readonly')
       const reads = names.map((name) => [name, transaction.objectStore(name).getAll()] as const)
       transaction.oncomplete = () => {

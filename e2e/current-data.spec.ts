@@ -21,12 +21,12 @@ function date(value: string) {
 }
 
 function emptyCurrentData(createdAt = '2026-10-01T09:00:00.000Z'): BackupData {
-  return { habits: createInitialHabits(createdAt), habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [] }
+  return { habits: createInitialHabits(createdAt), habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [] }
 }
 
 async function restoreCurrent(page: Page, data: BackupData) {
   await page.goto('/#settings')
-  await restoreBackup(page, { app: 'zadachnik', formatVersion: 5, exportedAt: instant.toISOString(), data })
+  await restoreBackup(page, { app: 'zadachnik', formatVersion: 6, exportedAt: instant.toISOString(), data })
 }
 
 async function choose(page: Page, id: string, label: string) {
@@ -74,7 +74,7 @@ test('imports a pre-training v1 backup and restores all current system habits wi
   await expect(page.locator('article[data-habit-id="reading"]')).toContainText('В архиве')
   for (const id of ['push-ups', 'coffee', 'cleaning']) await expect(page.locator(`article[data-habit-id="${id}"]`)).toBeVisible()
   const backup = await downloadBackup(page)
-  expect(backup.formatVersion).toBe(5)
+  expect(backup.formatVersion).toBe(6)
   await restoreBackup(page, backup)
   await page.reload()
   expect(await readDatabase(page)).toEqual(after)

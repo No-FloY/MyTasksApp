@@ -37,7 +37,7 @@ test('records sweets success, failure and no-data through Today and Calendar, in
   const before = await readDatabase(page)
   expect(before.habits).toHaveLength(24)
   const backup = await downloadBackup(page)
-  expect(backup.formatVersion).toBe(5)
+  expect(backup.formatVersion).toBe(6)
   expect(backup.data).toEqual(before)
   await restoreBackup(page, backup)
   await page.reload()

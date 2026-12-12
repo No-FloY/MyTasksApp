@@ -60,6 +60,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid #739379; outline-offs
 .navigation-link { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; min-width: 0; min-height: 58px; padding: 8px 3px; border-radius: 8px; color: #65725f; font-size: 12px; transition: background .15s, color .15s; }
 .navigation-link svg { width: 18px; height: 18px; flex-shrink: 0; }
 .navigation-link.is-active { background: #edf2e8; color: #345240; font-weight: 600; }
+@media (max-width: 700px), (max-height: 599px) {
+  .main-navigation a[href="#desires"] { grid-column: 1 / -1; flex-direction: row; min-height: 44px; gap: 8px; border-top: 1px solid #e5e9de; }
+}
 .nav-caption, .navigation-dot, .sidebar-note, .local-storage-note, .topbar, .day-note { display: none; }
 .main-shell { display: flex; flex-direction: column; flex: 1; min-width: 0; width: 100%; }
 .main-content { padding: 30px max(20px, env(safe-area-inset-right)) 17px max(20px, env(safe-area-inset-left)); width: 100%; max-width: 1190px; margin: 0 auto; outline: none; }

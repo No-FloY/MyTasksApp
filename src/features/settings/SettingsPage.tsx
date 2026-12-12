@@ -8,6 +8,7 @@ import { setHabitArchived } from '@/services/habit-settings-service'
 import { isWeeklyHabit } from '@/services/habit-schedule'
 import { BackupSettings } from './BackupSettings'
 import { ScoringSettings } from './ScoringSettings'
+import { CoolingSettings } from '@/features/desires/CoolingSettings'
 import { HabitSettingsDialog } from './HabitSettingsDialog'
 import { useSettingsHabits } from './use-settings-habits'
 import '@/features/tasks/tasks.css'
@@ -72,6 +73,7 @@ export default function SettingsPage() {
       {actionError && <p className="task-error" role="alert">{actionError}</p>}
       {message && <p className="settings-feedback" role="status">{message}</p>}
       {!loading && !error && <ScoringSettings habits={habits} disabled={busy} />}
+      {!loading && !error && <CoolingSettings disabled={busy} />}
       {!loading && !error && <div className="settings-habit-groups">
         {[{ archived: false, heading: 'Активные привычки' }, { archived: true, heading: 'Архивированные привычки' }].map(({ archived, heading }) => {
           const items = habits.filter((habit) => (habit.archivedAt !== null) === archived)

@@ -26,16 +26,18 @@ export class BackupService {
   }
 
   async exportBackup(): Promise<BackupSnapshot> {
-    const { habits, habitEntries, tasks, goals, goalMilestones, scoringConfigurations } = this.database
-    return this.database.transaction('r', [habits, habitEntries, tasks, goals, goalMilestones, scoringConfigurations], async () => {
-      const [habitRows, entryRows, taskRows, goalRows, milestoneRows, scoringRows] = await Promise.all([
+    const { habits, habitEntries, tasks, goals, goalMilestones, scoringConfigurations, desires, preferences } = this.database
+    return this.database.transaction('r', this.database.tables, async () => {
+      const [habitRows, entryRows, taskRows, goalRows, milestoneRows, scoringRows, desireRows, preferenceRows] = await Promise.all([
         habits.toArray(), habitEntries.toArray(), tasks.toArray(), goals.toArray(), goalMilestones.toArray(), scoringConfigurations.toArray(),
+        desires.toArray(), preferences.toArray(),
       ])
       return validateBackupSnapshot({
         app: 'zadachnik',
         formatVersion: BACKUP_FORMAT_VERSION,
         exportedAt: new Date().toISOString(),
-        data: { habits: habitRows, habitEntries: entryRows, tasks: taskRows, goals: goalRows, goalMilestones: milestoneRows, scoringConfigurations: scoringRows },
+        data: { habits: habitRows, habitEntries: entryRows, tasks: taskRows, goals: goalRows, goalMilestones: milestoneRows,
+          scoringConfigurations: scoringRows, desires: desireRows, preferences: preferenceRows },
       })
     })
   }
@@ -44,15 +46,18 @@ export class BackupService {
     // Preview validation is not permission to write: revalidate at the service
     // boundary and detach the snapshot so callers cannot mutate pending writes.
     const { data } = validateBackupSnapshot(value)
-    const { habits, habitEntries, tasks, goals, goalMilestones, scoringConfigurations } = this.database
-    await this.database.transaction('rw', [habits, habitEntries, tasks, goals, goalMilestones, scoringConfigurations], async () => {
-      await Promise.all([habits.clear(), habitEntries.clear(), tasks.clear(), goals.clear(), goalMilestones.clear(), scoringConfigurations.clear()])
+    const { habits, habitEntries, tasks, goals, goalMilestones, scoringConfigurations, desires, preferences } = this.database
+    const stores = [habits, habitEntries, tasks, goals, goalMilestones, scoringConfigurations, desires, preferences]
+    await this.database.transaction('rw', stores, async () => {
+      await Promise.all(stores.map((store) => store.clear()))
       await habits.bulkAdd(data.habits)
       await habitEntries.bulkAdd(data.habitEntries)
       await tasks.bulkAdd(data.tasks)
       await goals.bulkAdd(data.goals)
       await goalMilestones.bulkAdd(data.goalMilestones)
       await scoringConfigurations.bulkAdd(data.scoringConfigurations)
+      await desires.bulkAdd(data.desires)
+      await preferences.bulkAdd(data.preferences)
       // Import restores user facts, then brings system configuration up to date.
       // Sharing this transaction also rolls back replacement if backfill fails.
       await ensureCurrentSystemData(habits)
