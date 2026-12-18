@@ -1,5 +1,5 @@
-import { ArrowUpRight, Leaf, ShieldCheck } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ArrowUpRight, Ellipsis, Leaf, ShieldCheck } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { navigation, type PageId } from '@/app/navigation'
 import { cn } from '@/lib/utils'
 import { PwaStatus } from '@/components/pwa/PwaStatus'
@@ -10,6 +10,9 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ currentPage, children }: AppLayoutProps) {
+  const [more, setMore] = useState(false)
+  const extra = navigation.filter((page) => 'extra' in page)
+  const hasActiveExtra = extra.some(({ id }) => id === currentPage)
   return (
     <div className="app-shell">
       <a
@@ -28,10 +31,11 @@ export function AppLayout({ currentPage, children }: AppLayoutProps) {
 
         <div className="nav-caption">ЛИЧНОЕ ПРОСТРАНСТВО</div>
         <nav className="main-navigation" aria-label="Разделы приложения">
-          {navigation.map(({ id, label, icon: Icon }) => (
+          {navigation.filter((page) => !('extra' in page)).map(({ id, label, icon: Icon }) => (
             <a
               key={id}
               href={`#${id}`}
+              onClick={() => setMore(false)}
               className={cn('navigation-link', currentPage === id && 'is-active')}
               aria-current={currentPage === id ? 'page' : undefined}
             >
@@ -40,6 +44,18 @@ export function AppLayout({ currentPage, children }: AppLayoutProps) {
               {currentPage === id && <span className="navigation-dot" aria-hidden="true" />}
             </a>
           ))}
+          <button type="button" className={cn('nav-more', hasActiveExtra && 'is-active')}
+            aria-expanded={more} aria-controls="extra-sections" onClick={() => setMore(!more)}>
+            <Ellipsis size={19} aria-hidden="true" />Ещё
+          </button>
+          <div className={cn('nav-extra', more && 'is-open')} id="extra-sections">
+            {extra.map(({ id, label, icon: Icon }) => (
+              <a key={id} href={`#${id}`} className={cn('nav-extra-link', currentPage === id && 'is-active')}
+                aria-current={currentPage === id ? 'page' : undefined} onClick={() => setMore(false)}>
+                <Icon size={19} strokeWidth={1.7} aria-hidden="true" />{label}
+              </a>
+            ))}
+          </div>
         </nav>
 
         <div className="sidebar-note">

@@ -1,6 +1,8 @@
 import { isLocalDate, type LocalDate } from '../lib/local-date'
 import { enrichLegacyHabit } from '../db/habit-backfill'
 import { BACKUP_FORMAT_VERSION, type BackupSnapshot } from '../models/backup'
+import type { AchievementProgress, AchievementUnlock } from '../models/achievement'
+import { achievements } from './achievements/catalog'
 import type { DurationRatingRange } from '../models/duration-rating'
 import type { Goal, GoalMilestone } from '../models/goal'
 import type { Habit } from '../models/habit'
@@ -275,9 +277,30 @@ function scoringConfiguration(value: unknown, path: string): ScoringConfiguratio
   }
 }
 
+const achievementIds = achievements.map((item) => item.id)
+
+function achievementUnlock(value: unknown, path: string): AchievementUnlock {
+  const row = object(value, path, ['id', 'earnedOn', 'detectedOn'])
+  const id = oneOf(row.id, `${path}.id`, achievementIds)
+  const earnedOn = row.earnedOn === null ? null : calendarDate(row.earnedOn, `${path}.earnedOn`)
+  const detectedOn = calendarDate(row.detectedOn, `${path}.detectedOn`)
+  if (earnedOn && earnedOn > detectedOn) invalid(`${path}.earnedOn`, 'получение позже даты обнаружения')
+  return { id, earnedOn, detectedOn }
+}
+
+function achievementProgress(value: unknown, path: string): AchievementProgress {
+  const row = object(value, path, ['id', 'current', 'earnedOn'])
+  return {
+    id: oneOf(row.id, `${path}.id`, achievementIds),
+    current: numeric(row.current, `${path}.current`, 0),
+    earnedOn: row.earnedOn === null ? null : calendarDate(row.earnedOn, `${path}.earnedOn`),
+  }
+}
+
 /** Validate and detach all fields before starting a transaction; never normalize history. */
 export function validateBackupSnapshot(value: unknown): BackupSnapshot {
-  const root = object(value, 'backup', ['app', 'formatVersion', 'exportedAt', 'data'])
+  const metadata = ['app', 'formatVersion', 'exportedAt', 'data']
+  const root = object(value, 'backup', [...metadata, 'achievementProgress'])
   if (root.app !== 'zadachnik') invalid('app', 'файл принадлежит другому приложению')
   if (typeof root.formatVersion !== 'number' || !Number.isSafeInteger(root.formatVersion)) {
     invalid('formatVersion', 'не указана корректная версия формата')
@@ -287,9 +310,13 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
   }
   if (root.formatVersion < 1) invalid('formatVersion', 'эта версия формата не поддерживается')
   const formatVersion = root.formatVersion
+  if (formatVersion < 7) object(value, 'backup', metadata)
   const exportedAt = timestamp(root.exportedAt, 'exportedAt')
+  const progress = formatVersion >= 7 ? rows(root.achievementProgress, 'achievementProgress', achievementProgress) : []
+  unique(progress, (item) => item.id, 'achievementProgress')
   const source = object(root.data, 'data', ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones',
-    ...(formatVersion >= 5 ? ['scoringConfigurations'] : []), ...(formatVersion >= 6 ? ['desires', 'preferences'] : [])])
+    ...(formatVersion >= 5 ? ['scoringConfigurations'] : []), ...(formatVersion >= 6 ? ['desires', 'preferences'] : []),
+    ...(formatVersion >= 7 ? ['achievementUnlocks'] : [])])
   const data = {
     habits: rows(source.habits, 'data.habits', (value, path) => habit(value, path, formatVersion)),
     habitEntries: rows(source.habitEntries, 'data.habitEntries', habitEntry),
@@ -299,6 +326,7 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
     scoringConfigurations: formatVersion >= 5 ? rows(source.scoringConfigurations, 'data.scoringConfigurations', scoringConfiguration) : [],
     desires: formatVersion >= 6 ? rows(source.desires, 'data.desires', validateDesire) : [],
     preferences: formatVersion >= 6 ? rows(source.preferences, 'data.preferences', validatePreference) : [],
+    achievementUnlocks: formatVersion >= 7 ? rows(source.achievementUnlocks, 'data.achievementUnlocks', achievementUnlock) : [],
   }
   unique(data.habits, (item) => item.id, 'data.habits')
   unique(data.habitEntries, (item) => JSON.stringify([item.habitId, item.date]), 'data.habitEntries')
@@ -308,6 +336,16 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
   unique(data.scoringConfigurations, (item) => item.id, 'data.scoringConfigurations')
   unique(data.desires, (item) => item.id, 'data.desires')
   unique(data.preferences, (item) => item.id, 'data.preferences')
+  unique(data.achievementUnlocks, (item) => item.id, 'data.achievementUnlocks')
+  // A snapshot can be restored in a timezone behind that of its author.
+  // UTC+14 gives the latest possible local calendar date at export.
+  const latestDate = new Date(Date.parse(exportedAt) + 14 * 3_600_000).toISOString().slice(0, 10)
+  for (const [index, item] of data.achievementUnlocks.entries()) {
+    if (item.detectedOn > latestDate) invalid(`data.achievementUnlocks[${index}].detectedOn`, 'дата позже создания копии')
+  }
+  for (const [index, item] of progress.entries()) {
+    if (item.earnedOn && item.earnedOn > latestDate) invalid(`achievementProgress[${index}].earnedOn`, 'дата позже создания копии')
+  }
   const habits = new Map(data.habits.map((item) => [item.id, item]))
   const goals = new Set(data.goals.map((item) => item.id))
   for (const [index, configuration] of data.scoringConfigurations.entries()) {
@@ -330,5 +368,5 @@ export function validateBackupSnapshot(value: unknown): BackupSnapshot {
   for (const [index, item] of data.goalMilestones.entries()) {
     if (!goals.has(item.goalId)) invalid(`data.goalMilestones[${index}].goalId`, 'цель не найдена в копии')
   }
-  return { app: 'zadachnik', formatVersion: BACKUP_FORMAT_VERSION, exportedAt, data }
+  return { app: 'zadachnik', formatVersion: BACKUP_FORMAT_VERSION, exportedAt, achievementProgress: progress, data }
 }

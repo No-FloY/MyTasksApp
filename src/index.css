@@ -59,9 +59,27 @@ button:focus-visible, a:focus-visible { outline: 3px solid #739379; outline-offs
 .main-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 20px; }
 .navigation-link { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; min-width: 0; min-height: 58px; padding: 8px 3px; border-radius: 8px; color: #65725f; font-size: 12px; transition: background .15s, color .15s; }
 .navigation-link svg { width: 18px; height: 18px; flex-shrink: 0; }
-.navigation-link.is-active { background: #edf2e8; color: #345240; font-weight: 600; }
+.navigation-link.is-active, .nav-extra-link.is-active, .nav-more.is-active { background: #edf2e8; color: #345240; font-weight: 600; }
+.nav-more { display: none; }
+.nav-extra { display: grid; gap: 7px; }
+.nav-extra-link { color: #65725f; display: flex; align-items: center; gap: 13px; font-size: 14px; padding: 12px 14px; min-height: 46px; border-radius: 8px; }
+.nav-extra-link:hover { background: #edf2e8; }
+.achievement-notice {
+  position: fixed; z-index: 15; inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+  pointer-events: none; display: flex; gap: 10px; align-items: center; max-width: min(390px, calc(100% - 32px));
+  padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 550; line-height: 1.45;
+  color: #fff; background: #355847; box-shadow: 0 8px 26px rgb(22 46 31 / 16%);
+}
+.achievement-notice svg { color: #f3d996; flex-shrink: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .achievement-notice { animation: achievement-in .22s ease-out; }
+  @keyframes achievement-in { from { transform: translateY(8px); opacity: 0; } }
+}
 @media (max-width: 700px), (max-height: 599px) {
-  .main-navigation a[href="#desires"] { grid-column: 1 / -1; flex-direction: row; min-height: 44px; gap: 8px; border-top: 1px solid #e5e9de; }
+  .main-navigation a[href="#desires"] { grid-column: span 2; flex-direction: row; min-height: 44px; gap: 8px; border-top: 1px solid #e5e9de; }
+  .nav-more { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 13px; color: #355847; border: 1px solid #e5e9de; border-radius: 8px; }
+  .nav-extra { display: none; grid-column: 1 / -1; padding: 4px; background: #f8f9f5; border-radius: 10px; }
+  .nav-extra.is-open { display: grid; }
 }
 .nav-caption, .navigation-dot, .sidebar-note, .local-storage-note, .topbar, .day-note { display: none; }
 .main-shell { display: flex; flex-direction: column; flex: 1; min-width: 0; width: 100%; }

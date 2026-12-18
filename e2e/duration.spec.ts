@@ -172,8 +172,8 @@ test('migrates the existing version-one database without losing boolean, water o
       }
     }
   }))
-  expect(migrated.version).toBe(110)
-  expect(migrated.stores.sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
+  expect(migrated.version).toBe(120)
+  expect(migrated.stores.sort()).toEqual(['achievementUnlocks', 'desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
   expect(migrated.habits).toHaveLength(24)
   expect(migrated.habits).toEqual(expect.arrayContaining(initialHabits))
   expect(await readEntries(page)).toHaveLength(legacyEntries.length)

@@ -75,9 +75,9 @@ describe('goal migration from IndexedDB v3 to v4', () => {
     legacy.close()
     const current = await currentDatabase(legacy.name)
 
-    expect(current.verno).toBe(11)
-    expect(current.backendDB().version).toBe(110)
-    expect(current.tables.map(({ name }) => name).sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
+    expect(current.verno).toBe(12)
+    expect(current.backendDB().version).toBe(120)
+    expect(current.tables.map(({ name }) => name).sort()).toEqual(['achievementUnlocks', 'desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
     expect(await current.scoringConfigurations.toArray()).toEqual([])
     expect((await current.habits.toArray()).filter((habit) => habit.id !== 'reading')).toStrictEqual(habits)
     expect(await current.habits.count()).toBe(habits.length + 1)

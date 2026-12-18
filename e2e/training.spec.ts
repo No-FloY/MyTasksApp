@@ -161,6 +161,9 @@ test('records categorized training, computes transparent scores, edits history/s
   await boolean('workout').getByRole('button', { name: 'Неудача', exact: true }).click()
   await expect(page.getByTestId('day-score')).toContainText('61')
   await expect(page.getByTestId('day-coverage')).toContainText('50')
+  // The achievement monitor commits after the entries that triggered it.
+  await expect.poll(async () => (await readDatabase(page)).achievementUnlocks.map(({ id }) => id))
+    .toEqual(['exercise', 'pull-ups', 'push-ups-100', 'push-ups-day'])
   const before = await readDatabase(page)
   expect(before.habitEntries).toHaveLength(11)
   await page.reload()
@@ -187,7 +190,7 @@ test('records categorized training, computes transparent scores, edits history/s
   const file = await (await downloadEvent).path()
   if (!file) throw new Error('Missing backup download')
   const backup = JSON.parse(await readFile(file, 'utf8'))
-  expect(backup.formatVersion).toBe(6)
+  expect(backup.formatVersion).toBe(7)
   expect(backup.data).toEqual(categorized)
   await page.getByLabel('Файл резервной копии', { exact: true }).setInputFiles(file)
   await page.getByRole('button', { name: 'Продолжить импорт', exact: true }).click()

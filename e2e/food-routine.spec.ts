@@ -178,6 +178,9 @@ test('saves meals, alcohol and one weekly result offline with reload persistence
   await mark(page, 'no-alcohol', 'Пил')
   for (const id of ['breakfast', 'lunch', 'dinner']) await mark(page, id, 'Был')
   await mark(page, 'cleaning', 'Выполнено')
+  await expect.poll(async () => (await readDatabase(page)).achievementUnlocks).toEqual([
+    { id: 'meals-1', earnedOn: today, detectedOn: today },
+  ])
   const saved = await readDatabase(page)
   await page.reload()
   expect(await readDatabase(page)).toEqual(saved)

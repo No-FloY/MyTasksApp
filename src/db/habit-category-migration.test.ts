@@ -144,9 +144,9 @@ describe('real legacy schema upgrade through the current schema', () => {
 
     const current = track(new TaskTrackerDatabase(legacy.name))
     await current.open()
-    expect(current.verno).toBe(11)
-    expect(current.backendDB().version).toBe(110)
-    expect(current.tables.map((table) => table.name).sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
+    expect(current.verno).toBe(12)
+    expect(current.backendDB().version).toBe(120)
+    expect(current.tables.map((table) => table.name).sort()).toEqual(['achievementUnlocks', 'desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
     expect(await current.scoringConfigurations.toArray()).toEqual([])
     expect(current.habits.schema).toStrictEqual(schema)
     expect(await current.habits.count()).toBe(24)
@@ -191,7 +191,7 @@ describe('real legacy schema upgrade through the current schema', () => {
     const retry = track(new TaskTrackerDatabase(legacy.name))
     await retry.open()
     expect(await retry.habits.count()).toBe(24)
-    expect(retry.backendDB().version).toBe(110)
+    expect(retry.backendDB().version).toBe(120)
   })
 
   it('adds the supplement to an existing v5 without changing definitions, weekly settings or history', async () => {
@@ -214,7 +214,7 @@ describe('real legacy schema upgrade through the current schema', () => {
 
     const current = track(new TaskTrackerDatabase(legacy.name))
     await current.open()
-    expect(current.verno).toBe(11)
+    expect(current.verno).toBe(12)
     expect(await current.habits.count()).toBe(24)
     for (const original of definitions) expect(await current.habits.get(original.id)).toStrictEqual(original)
     expect(await current.habitEntries.orderBy('[habitId+date]').toArray()).toStrictEqual(entries)

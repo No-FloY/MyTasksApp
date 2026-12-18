@@ -6,6 +6,7 @@ import type { Task } from '../models/task'
 import type { Goal, GoalMilestone } from '../models/goal'
 import type { ScoringConfiguration } from '../models/scoring'
 import type { AppPreference, Desire } from '../models/desire'
+import type { AchievementUnlock } from '../models/achievement'
 import { createInitialHabits, createStageTenAdditionalHabits, createSweetsHabit } from './seed'
 import { getInitialDurationRanges } from './duration-defaults'
 import { backfillHabitDefinitions, type LegacyHabit } from './habit-backfill'
@@ -20,6 +21,7 @@ export class TaskTrackerDatabase extends Dexie {
   scoringConfigurations!: Table<ScoringConfiguration, string>
   desires!: Table<Desire, string>
   preferences!: Table<AppPreference, string>
+  achievementUnlocks!: Table<AchievementUnlock, string>
 
   constructor(name: string = 'zadachnik') {
     super(name)
@@ -139,6 +141,12 @@ export class TaskTrackerDatabase extends Dexie {
     this.version(11).stores({
       desires: 'id, category, status, createdDate',
       preferences: 'id',
+    })
+
+    // The evaluator reads actual history after upgrade. Opening the database
+    // alone must not invent completion dates or rewrite any of the source rows.
+    this.version(12).stores({
+      achievementUnlocks: 'id',
     })
 
     // populate runs once, in the creation transaction. Reopening never resets data.

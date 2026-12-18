@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { TaskTrackerDatabase } from './database'
 import { createInitialHabits } from './seed'
 
-it('upgrades a populated native v100 database, preserving all six original stores and adding two empty ones', async () => {
+it('upgrades a populated native v100 database, preserving all six original stores and adding three empty ones', async () => {
   const name = `wishlist-upgrade-${crypto.randomUUID()}`
   const legacy = new Dexie(name)
   const current = new TaskTrackerDatabase(name)
@@ -28,12 +28,13 @@ it('upgrades a populated native v100 database, preserving all six original store
     const snapshot = await Promise.all(Object.keys(records).map((table) => legacy.table(table).toArray()))
     legacy.close()
     await current.open()
-    expect(current.backendDB().version).toBe(110)
+    expect(current.backendDB().version).toBe(120)
     current.close()
     await current.open()
     expect(await Promise.all(Object.keys(records).map((table) => current.table(table).toArray()))).toEqual(snapshot)
     expect(await current.desires.toArray()).toEqual([])
     expect(await current.preferences.toArray()).toEqual([])
+    expect(await current.achievementUnlocks.toArray()).toEqual([])
   } finally {
     legacy.close()
     await current.delete()

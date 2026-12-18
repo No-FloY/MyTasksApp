@@ -85,7 +85,7 @@ export function BackupSettings({ disabled, onBusyChange }: BackupSettingsProps) 
     <section className="settings-backup settings-section" aria-labelledby={`${id}-heading`}>
       <div className="settings-section-heading">
         <div className="settings-section-icon"><FileJson aria-hidden="true" /></div>
-        <div><h2 id={`${id}-heading`}>Резервная копия</h2><p>Сохраните привычки, задачи, цели, желания и покупки вместе с историей и настройками в один файл.</p></div>
+        <div><h2 id={`${id}-heading`}>Резервная копия</h2><p>Сохраните привычки, задачи, цели, желания, покупки и достижения вместе с историей и настройками в один файл.</p></div>
       </div>
       <p className="settings-hint">Данные хранятся в этом браузере. Скачанная копия поможет восстановить их или перенести на другое устройство.</p>
       <div className="settings-backup-actions">
@@ -108,6 +108,7 @@ export function BackupSettings({ disabled, onBusyChange }: BackupSettingsProps) 
           <div><dt>Этапов целей</dt><dd>{preview.snapshot.data.goalMilestones.length}</dd></div>
           <div><dt>Версий правил оценки</dt><dd>{preview.snapshot.data.scoringConfigurations.length}</dd></div>
           <div><dt>Желаний и покупок</dt><dd>{preview.snapshot.data.desires.length}</dd></div>
+          <div><dt>Полученных достижений</dt><dd>{preview.snapshot.data.achievementUnlocks.length}</dd></div>
           <div><dt>Период обдумывания</dt><dd>{preview.snapshot.data.preferences.find((item) => item.id === 'wishlist')?.coolingDays ?? 7} дн.</dd></div>
         </dl>
         <p className="settings-notice">При восстановлении текущие локальные данные будут заменены данными из файла. Недостающие системные привычки будут добавлены без прошлых отметок. Сначала можно скачать копию текущих данных.</p>

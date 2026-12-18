@@ -48,12 +48,23 @@ describe('local calendar dates', () => {
   })
 
   it('validates actual calendar dates including leap years', () => {
+    expect(isLocalDate('0000-01-01')).toBe(false)
+    expect(isLocalDate('0096-02-29')).toBe(true)
+    expect(isLocalDate('1900-02-29')).toBe(false)
+    expect(isLocalDate('2000-02-29')).toBe(true)
     expect(isLocalDate('2028-02-29')).toBe(true)
     expect(isLocalDate('2026-02-29')).toBe(false)
     expect(isLocalDate('2026-04-31')).toBe(false)
     expect(isLocalDate('2026-13-01')).toBe(false)
     expect(isLocalDate('2026-1-01')).toBe(false)
     expect(isLocalDate('2026-10-02T00:00:00Z')).toBe(false)
+  })
+
+  it('rejects a calendar day skipped by the local time zone', () => {
+    vi.stubEnv('TZ', 'Pacific/Apia')
+    expect(isLocalDate('2011-12-29')).toBe(true)
+    expect(isLocalDate('2011-12-30')).toBe(false)
+    expect(isLocalDate('2011-12-31')).toBe(true)
   })
 
   it('formats a date using Russian names without shifting the day', () => {

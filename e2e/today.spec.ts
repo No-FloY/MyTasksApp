@@ -66,7 +66,7 @@ test('seeds universal habits once and preserves all three boolean states after r
   }
 
   const initial = await readDatabase(page)
-  expect(initial.stores.sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
+  expect(initial.stores.sort()).toEqual(['achievementUnlocks', 'desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
   expect(initial.habits).toHaveLength(24)
   expect(initial.habits.filter((habit) => habit.type === 'boolean')).toHaveLength(17)
   expect(initial.habits).toEqual(expect.arrayContaining([
@@ -180,12 +180,18 @@ test('handles a browser without the IndexedDB API', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Успех', exact: true })).toHaveCount(0)
 })
 
-test('keeps all seven navigation items usable on a narrow screen without horizontal overflow', async ({ page }) => {
+test('keeps seven direct links and additional sections usable on a narrow screen without overflow', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/')
   await expect(habitCard(page)).toBeVisible()
   const navigation = page.getByRole('navigation', { name: 'Разделы приложения' })
   await expect(navigation.getByRole('link')).toHaveCount(7)
+  const more = navigation.getByRole('button', { name: 'Ещё', exact: true })
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  await navigation.getByRole('link', { name: 'Достижения', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Достижения', level: 1 })).toBeVisible()
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
 
   for (const name of ['Календарь', 'Задачи', 'Цели', 'Статистика', 'Желания и покупки', 'Настройки']) {
     await navigation.getByRole('link', { name, exact: true }).click()

@@ -3,7 +3,8 @@ import { date, downloadBackup, expectNoOverflow, instant, readDatabase, restoreB
 
 const routes = [
   ['today', /^Сегодня/], ['calendar', /^Календарь/], ['tasks', /^Задачи/],
-  ['goals', /^Цели/], ['statistics', /^Статистика/], ['desires', /^Желания и покупки/], ['settings', /^Настройки/],
+  ['goals', /^Цели/], ['statistics', /^Статистика/], ['desires', /^Желания и покупки/],
+  ['achievements', /^Достижения/], ['settings', /^Настройки/],
 ] as const
 
 test('serves the standalone manifest, local installation icons, iOS metadata and start URL', async ({ page, request }) => {

@@ -149,8 +149,8 @@ describe('statistics snapshot from IndexedDB', () => {
     expect(result.tasks).toMatchObject({ tasksDue: 2, failed: 1, completedOnTime: 1, onTimeRate: 50 })
     expect(result.goals).toMatchObject({ activeGoals: 1, averageProgress: 100 })
     expect(await Promise.all(database.tables.map((table) => table.toArray()))).toEqual(before)
-    expect(database.verno).toBe(11)
-    expect(database.tables.map((table) => table.name).sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
+    expect(database.verno).toBe(12)
+    expect(database.tables.map((table) => table.name).sort()).toEqual(['achievementUnlocks', 'desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
   })
 
   it('retains archived histories and omits habits that did not exist during the selected period', async () => {

@@ -3,6 +3,8 @@ import { expect, type Page } from '@playwright/test'
 export type StatisticsSection = 'Обзор' | 'Привычки' | 'Питание' | 'Тренировка' | 'Экранное время' | 'Задачи' | 'Цели'
 
 export async function selectStatisticsSection(page: Page, name: StatisticsSection) {
+  // The streak summary appears above the tabs when the initial IndexedDB read finishes.
+  await expect(page.getByRole('tabpanel')).toBeVisible()
   const tab = page.getByRole('tab', { name, exact: true })
   await tab.click()
   await expect(tab).toHaveAttribute('aria-selected', 'true')

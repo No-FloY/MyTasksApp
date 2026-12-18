@@ -25,6 +25,8 @@ test('detects a real second build and updates only after consent and closing ano
       currency: 'RUB', priority: 'medium', group: '', deadline: null, createdAt: at, updatedAt: at, createdDate: localDate,
       history: [{ type: 'created', date: localDate, at }] }]
     data.preferences = [{ id: 'wishlist', coolingDays: 14 }]
+    // Historical unlocks survive edits even when current progress is lower.
+    data.achievementUnlocks = [{ id: 'reading-30', earnedOn: null, detectedOn: localDate }]
     await seed(page, data)
     const exercise = page.locator('[data-amount-habit-id="push-ups"]')
     await exercise.getByRole('button', { name: /^\+10/ }).click()
@@ -48,6 +50,7 @@ test('detects a real second build and updates only after consent and closing ano
     const before = await readDatabase(page)
     expect(before.desires).toEqual(data.desires)
     expect(before.preferences).toEqual(data.preferences)
+    expect(before.achievementUnlocks).toEqual(data.achievementUnlocks)
     expect(before.scoringConfigurations).toEqual([expect.objectContaining({ effectiveFrom: '2026-10-23',
       rules: expect.arrayContaining([expect.objectContaining({ habitId: 'english', weight: 2 })]) })])
     const originalURL = page.url()
@@ -131,7 +134,8 @@ test('detects a real second build and updates only after consent and closing ano
     await expect(offlineScoring.getByLabel('Приоритет: Английский каждый день', { exact: true })).toHaveValue('2')
     await offlineScoring.getByRole('button', { name: 'Отмена', exact: true }).click()
     const backup = await downloadBackup(reopened)
-    expect(backup.formatVersion).toBe(6)
+    expect(backup.formatVersion).toBe(7)
+    expect(backup.achievementProgress).toContainEqual({ id: 'reading-30', earnedOn: null, current: 0 })
     expect(backup.data).toEqual(before)
     await restoreBackup(reopened, backup)
     await reopened.reload()
@@ -160,7 +164,10 @@ test('detects a real second build and updates only after consent and closing ano
     await reopened.locator('[data-habit-id="cleaning"]').getByRole('button', { name: 'Не выполнено', exact: true }).click()
     await expect(reopened.locator('[data-habit-id="cleaning"]').getByRole('button', { name: 'Не выполнено', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await reopened.reload()
+    await expect.poll(async () => (await readDatabase(reopened)).achievementUnlocks).toContainEqual(
+      { id: 'meals-1', earnedOn: localDate, detectedOn: localDate })
     const offline = await readDatabase(reopened)
+    expect(offline.achievementUnlocks).toContainEqual({ id: 'push-ups-100', earnedOn: localDate, detectedOn: localDate })
     expect(offline.desires).toEqual([{ ...before.desires[0], status: 'cancelled', updatedAt: at,
       history: [...data.desires[0]!.history, { type: 'cancelled', date: localDate, at, reason: 'alternative' }] }])
     expect(offline.preferences).toEqual(before.preferences)
@@ -187,6 +194,11 @@ test('detects a real second build and updates only after consent and closing ano
     await expect(reopened.getByLabel('Выбранный месяц', { exact: true })).toHaveValue('2026-10')
     expect(await readDatabase(reopened)).toEqual(offline)
     await expectNoOverflow(reopened)
+    await reopened.goto('/#achievements')
+    await expect(reopened.getByRole('heading', { name: /^Достижения/, level: 1 })).toBeVisible()
+    await expect(reopened.locator('[data-achievement-id="meals-1"]')).toHaveAttribute('data-unlocked', 'true')
+    await expect(reopened.getByTestId('achievement-notice')).toHaveCount(0)
+    await expectNoOverflow(reopened)
     // Restore a genuine old snapshot while the actual origin remains stopped.
     // Current system definitions are restored atomically without inventing history.
     await reopened.goto('/#settings')
@@ -198,6 +210,7 @@ test('detects a real second build and updates only after consent and closing ano
     expect(restored.scoringConfigurations).toEqual([])
     expect(restored.desires).toEqual([])
     expect(restored.preferences).toEqual([])
+    expect(restored.achievementUnlocks).toEqual([])
     await expect(reopened.getByLabel('Период обдумывания хотелки')).toHaveValue('7')
     expect(restored.habits).toHaveLength(24)
     expect(new Set(restored.habits.map((habit) => habit.id)).size).toBe(24)
@@ -219,7 +232,7 @@ test('detects a real second build and updates only after consent and closing ano
     const migrated = await readDatabase(reopened)
     expect(migrated.habitEntries).toHaveLength(legacy.data.habitEntries.length + 2)
     const currentBackup = await downloadBackup(reopened)
-    expect(currentBackup.formatVersion).toBe(6)
+    expect(currentBackup.formatVersion).toBe(7)
     await restoreBackup(reopened, currentBackup)
     await reopened.reload()
     expect(await readDatabase(reopened)).toEqual(migrated)

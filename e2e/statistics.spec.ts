@@ -156,6 +156,20 @@ async function readSnapshot(page: Page) {
   }))
 }
 
+async function expectMigratedSnapshot(page: Page, before: Record<string, unknown>) {
+  // The global achievement monitor also runs on the Statistics route.
+  // Verify exact awards and every original table, including after a read retry.
+  await expect.poll(() => readSnapshot(page), { timeout: 15_000 }).toEqual({
+    ...before, version: 120, scoringConfigurations: [], desires: [], preferences: [],
+    achievementUnlocks: [
+      { id: 'goals-1', earnedOn: null, detectedOn: today },
+      { id: 'no-gaming', earnedOn: '2026-10-09', detectedOn: today },
+      { id: 'tasks-1', earnedOn: '2026-10-01', detectedOn: today },
+      { id: 'tracking-3', earnedOn: '2026-10-11', detectedOn: today },
+    ],
+  })
+}
+
 async function openStatistics(page: Page, hash = '#statistics?period=7d') {
   await page.goto(`/${hash}`)
   await expect(page.getByRole('heading', { level: 1, name: /^Статистика/ })).toBeVisible()
@@ -214,7 +228,7 @@ test('uses saved boolean, water and duration facts, distinguishes zero from miss
   await expect(metric(habit(page, 'amount', 'water'), 'total')).toHaveText(/6\s000/)
   await selectStatisticsSection(page, 'Экранное время')
   await expect(metric(habit(page, 'duration', 'gaming'), 'total')).toHaveText('12 ч 0 мин')
-  expect(await readSnapshot(page)).toEqual({ ...before, version: 110, scoringConfigurations: [], desires: [], preferences: [] })
+  await expectMigratedSnapshot(page, before)
   expect(before.version).toBe(90)
   expect(Object.keys(before).sort()).toEqual(['goalMilestones', 'goals', 'habitEntries', 'habits', 'tasks', 'version'])
 })
@@ -403,7 +417,7 @@ test('falls back safely from malformed period hashes and recovers through normal
   await page.reload()
   await expect(page.getByRole('button', { name: 'Месяц', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  expect(await readSnapshot(page)).toEqual({ ...before, version: 110, scoringConfigurations: [], desires: [], preferences: [] })
+  await expectMigratedSnapshot(page, before)
 })
 
 test('reveals chart values by tap or click at mobile width without hover', async ({ page, isMobile }) => {
@@ -541,7 +555,7 @@ test('recovers from an IndexedDB read error without showing stale or fabricated 
   await expect(page.getByRole('alert')).toHaveCount(0)
   await selectStatisticsSection(page, 'Питание')
   await expect(metric(habit(page, 'amount', 'water'), 'total')).toHaveText(/6\s000/)
-  expect(await readSnapshot(page)).toEqual({ ...before, version: 110, scoringConfigurations: [], desires: [], preferences: [] })
+  await expectMigratedSnapshot(page, before)
 })
 
 test('fits 320, 375 and 390px, keeps touch targets usable, and exposes tables without hover', async ({ page, isMobile }, testInfo) => {

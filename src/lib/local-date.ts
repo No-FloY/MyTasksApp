@@ -7,10 +7,15 @@ declare const localDateBrand: unique symbol
 export type LocalDate = string & { readonly [localDateBrand]: true }
 
 export function isLocalDate(value: string): value is LocalDate {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
 
-  const date = parseISO(value)
-  return isValid(date) && format(date, 'yyyy-MM-dd') === value
+  // Compare local fields directly: repeated format/parse passes dominate long histories.
+  // The numeric Date constructor maps years 0–99 to 1900–1999.
+  const year = Number(value.slice(0, 4))
+  const month = Number(value.slice(5, 7)) - 1
+  const day = Number(value.slice(8))
+  const date = year < 100 ? parseISO(value) : new Date(year, month, day)
+  return year > 0 && date.getFullYear() === year && date.getMonth() === month && date.getDate() === day
 }
 
 export function getLocalDate(date: Date = new Date()): LocalDate {

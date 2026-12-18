@@ -9,6 +9,14 @@ function date(value: string): LocalDate {
 }
 
 describe('universal habit schedules', () => {
+  it('rejects invalid dates even when the schedule does not depend on the weekday', () => {
+    const invalid = '2026-02-29' as LocalDate
+    for (const habit of [{}, { schedule: { type: 'weekly' } as HabitSchedule }]) {
+      expect(() => isHabitExpectedOnDate(habit, invalid)).toThrow('Некорректная календарная дата')
+      expect(() => getHabitEntryDate(habit, invalid)).toThrow('Некорректная календарная дата')
+    }
+  })
+
   it('treats legacy habits and explicit daily schedules as expected every day', () => {
     expect(getHabitSchedule({})).toEqual({ type: 'daily' })
     for (const day of ['2026-10-26', '2026-10-27', '2026-11-01']) {

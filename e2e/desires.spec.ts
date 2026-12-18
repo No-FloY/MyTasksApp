@@ -64,7 +64,7 @@ test('preserves initial cooling, restarts it on restore, then records promotion,
   await expect(card).toContainText('11 дн. с появления желания')
   await page.goto('/#settings')
   const snapshot = await downloadBackup(page)
-  expect(snapshot.formatVersion).toBe(6)
+  expect(snapshot.formatVersion).toBe(7)
   expect(snapshot.data.preferences).toEqual([{ id: 'wishlist', coolingDays: 3 }])
   const saved = snapshot.data.desires[0]!
   expect(saved).toMatchObject({ title, originalCategory: 'want', category: 'necessary', status: 'purchased', estimatedPrice: 2400, actualPrice: 2150.5 })

@@ -11,6 +11,7 @@ import type { Goal } from '../models/goal'
 import type { Desire } from '../models/desire'
 import type { Task } from '../models/task'
 import { BackupService, getBackupFilename, parseBackupJson } from './backup-service'
+import { achievements } from './achievements/catalog'
 
 const createdAt = '2026-09-01T07:05:00.000Z'
 const updatedAt = '2026-10-19T21:20:00.000Z'
@@ -20,8 +21,8 @@ const times = { createdAt, updatedAt }
 
 function emptyBackup(): BackupSnapshot {
   return {
-    app: 'zadachnik', formatVersion: BACKUP_FORMAT_VERSION, exportedAt: updatedAt,
-    data: { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [] },
+    app: 'zadachnik', formatVersion: BACKUP_FORMAT_VERSION, exportedAt: updatedAt, achievementProgress: [],
+    data: { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [], achievementUnlocks: [] },
   }
 }
 
@@ -50,7 +51,7 @@ function fullBackup(): BackupSnapshot {
   return {
     ...emptyBackup(),
     data: {
-      scoringConfigurations: [], desires: [], preferences: [],
+      scoringConfigurations: [], desires: [], preferences: [], achievementUnlocks: [],
       habits,
       habitEntries: [
         { habitId: 'english', date: day, type: 'boolean', status: 'success', note: '  Сохранять текст\nбез нормализации  ', ...times },
@@ -102,7 +103,7 @@ function versionOneBackup() {
     delete legacy.booleanMode
     return legacy
   })
-  return { ...snapshot, formatVersion: 1, data: { ...legacyData(snapshot.data), habits } }
+  return { app: snapshot.app, exportedAt: snapshot.exportedAt, formatVersion: 1, data: { ...legacyData(snapshot.data), habits } }
 }
 
 function legacyData(data: BackupData) {
@@ -133,14 +134,14 @@ describe('backup runtime validation', () => {
     const snapshot = fullBackup()
     snapshot.data.habits.find((habit) => habit.id === 'english')!.missingDataPolicy = 'manual'
     const result = parseBackupJson(JSON.stringify(snapshot))
-    expect(result.formatVersion).toBe(6)
+    expect(result.formatVersion).toBe(7)
     expect(result).toStrictEqual(snapshot)
     expect(result.data.habits.find((habit) => habit.id === 'coffee')).toMatchObject({ booleanMode: 'observation', missingDataPolicy: 'assume_not_occurred' })
   })
 
   it.each([1, 2, 3])('rejects new policy metadata in legacy format %s instead of silently discarding it', (formatVersion) => {
     const snapshot = fullBackup()
-    const source = formatVersion === 1 ? versionOneBackup() : { ...snapshot, data: { ...legacyData(snapshot.data), habits: snapshot.data.habits.map(withoutPolicy) } }
+    const source = formatVersion === 1 ? versionOneBackup() : { app: snapshot.app, exportedAt: snapshot.exportedAt, data: { ...legacyData(snapshot.data), habits: snapshot.data.habits.map(withoutPolicy) } }
     source.data.habits[0] = { ...source.data.habits[0], missingDataPolicy: 'manual' }
     expect(() => parseBackupJson(JSON.stringify({ ...source, formatVersion }))).toThrow('missingDataPolicy')
   })
@@ -170,7 +171,7 @@ describe('backup runtime validation', () => {
   it('explicitly converts version 1 metadata while preserving all original fields and rows', () => {
     const legacy = versionOneBackup()
     const converted = parseBackupJson(JSON.stringify(legacy))
-    expect(converted.formatVersion).toBe(6)
+    expect(converted.formatVersion).toBe(7)
     expect(converted.exportedAt).toBe(legacy.exportedAt)
     expect(converted.data.habits).toHaveLength(12)
     expect(converted.data.habits.map((habit) => habit.id)).toEqual(legacy.data.habits.map((habit) => habit.id))
@@ -237,11 +238,11 @@ describe('backup runtime validation', () => {
   it('imports v2 daily definitions without adding supplementary habits or interpreting their IDs as schedules', () => {
     const fixture = fullBackup()
     const habits = fixture.data.habits.filter((habit) => habit.order < 18).map(withoutPolicy)
-    const converted = parseBackupJson(JSON.stringify({ ...fixture, formatVersion: 2, data: { ...legacyData(fixture.data), habits, habitEntries: [] } }))
+    const converted = parseBackupJson(JSON.stringify({ app: fixture.app, exportedAt: fixture.exportedAt, formatVersion: 2, data: { ...legacyData(fixture.data), habits, habitEntries: [] } }))
     expect(converted.data.habits).toStrictEqual(habits)
     expect(converted.data.habits).toHaveLength(18)
     expect(converted.data.habits.every((habit) => habit.schedule === undefined)).toBe(true)
-    expect(converted.formatVersion).toBe(6)
+    expect(converted.formatVersion).toBe(7)
   })
 
   it.each([
@@ -258,7 +259,7 @@ describe('backup runtime validation', () => {
   it('rejects schedule metadata in old formats rather than dropping it', () => {
     const fixture = fullBackup()
     fixture.data.habits = fixture.data.habits.map(withoutPolicy)
-    expect(() => parseBackupJson(JSON.stringify({ ...fixture, data: legacyData(fixture.data), formatVersion: 2 }))).toThrow('schedule')
+    expect(() => parseBackupJson(JSON.stringify({ app: fixture.app, exportedAt: fixture.exportedAt, data: legacyData(fixture.data), formatVersion: 2 }))).toThrow('schedule')
   })
 
   it.each(['', '{', 'not json', '{"app":'])('rejects invalid JSON %j', (value) => {
@@ -281,11 +282,11 @@ describe('backup runtime validation', () => {
   })
 
   it('explains newer backup versions without attempting to guess their structure', () => {
-    expect(() => parseBackupJson(JSON.stringify({ app: 'zadachnik', formatVersion: 7, exportedAt: updatedAt, data: {} })))
+    expect(() => parseBackupJson(JSON.stringify({ app: 'zadachnik', formatVersion: BACKUP_FORMAT_VERSION + 1, exportedAt: updatedAt, data: {} })))
       .toThrow('создана более новой версией приложения')
   })
 
-  it.each(['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones'] as const)('requires the %s table', (table) => {
+  it.each(['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', 'scoringConfigurations', 'desires', 'preferences', 'achievementUnlocks'] as const)('requires the %s table', (table) => {
     const fixture = emptyBackup()
     expect(() => parseBackupJson(JSON.stringify({ ...fixture, data: { ...fixture.data, [table]: undefined } }))).toThrow(table)
     expect(() => parseBackupJson(JSON.stringify({ ...fixture, data: { ...fixture.data, [table]: {} } }))).toThrow(table)
@@ -401,6 +402,7 @@ describe('backup export and atomic replacement', () => {
       scoringConfigurations: await database.scoringConfigurations.toArray(),
       desires: await database.desires.toArray(),
       preferences: await database.preferences.toArray(),
+      achievementUnlocks: await database.achievementUnlocks.toArray(),
     }
   }
 
@@ -415,23 +417,106 @@ describe('backup export and atomic replacement', () => {
       await database.scoringConfigurations.bulkAdd(data.scoringConfigurations)
       await database.desires.bulkAdd(data.desires)
       await database.preferences.bulkAdd(data.preferences)
+      await database.achievementUnlocks.bulkAdd(data.achievementUnlocks)
     })
   }
 
   it('exports a new seeded database with every table, ISO metadata and a separate format version', async () => {
     const snapshot = await service.exportBackup()
     expect(snapshot).toMatchObject({
-      app: 'zadachnik', formatVersion: 6, exportedAt: '2026-10-19T21:30:00.000Z',
+      app: 'zadachnik', formatVersion: 7, exportedAt: '2026-10-19T21:30:00.000Z',
       data: { habitEntries: [], tasks: [], goals: [], goalMilestones: [] },
     })
     expect(snapshot.data.habits).toHaveLength(24)
     expect(snapshot.data).toStrictEqual(await readData())
-    expect(database.verno).toBe(11)
+    expect(database.verno).toBe(12)
   })
 
   it('exports a genuinely empty database without adding seed data', async () => {
     await fillDatabase(emptyBackup().data)
     expect((await service.exportBackup()).data).toStrictEqual(emptyBackup().data)
+  })
+
+  it('exports progress on the local calendar date and preserves dated and undated unlocks after corrections', async () => {
+    const data = fullBackup().data
+    const today = getLocalDate()
+    data.habitEntries.push({ habitId: 'push-ups', type: 'amount', value: 76, date: today, ...times })
+    data.achievementUnlocks = [
+      { id: 'goals-1', earnedOn: null, detectedOn: today },
+      { id: 'push-ups-100', earnedOn: previousDay, detectedOn: day },
+    ]
+    await fillDatabase(data)
+    const original = await readData()
+    const snapshot = await service.exportBackup()
+    expect(snapshot.achievementProgress).toHaveLength(achievements.length)
+    expect(snapshot.achievementProgress.find((row) => row.id === 'push-ups-100')).toEqual({
+      id: 'push-ups-100', current: 76, earnedOn: null,
+    })
+    expect(snapshot.data.achievementUnlocks).toEqual(data.achievementUnlocks)
+    expect(await readData()).toStrictEqual(original)
+    await service.importBackup(emptyBackup())
+    const parsed = parseBackupJson(JSON.stringify(snapshot))
+    expect(parsed).toStrictEqual(snapshot)
+    // Computed values are informational and cannot issue an achievement.
+    parsed.achievementProgress.find((row) => row.id === 'push-ups-1000')!.current = 1600
+    await service.importBackup(parsed)
+    await service.importBackup(parsed)
+    database.close()
+    await database.open()
+    expect(await service.exportBackup()).toStrictEqual(snapshot)
+  })
+
+  it('imports genuine v6 data, retaining wishlist history, restoring missing habits and clearing unrelated unlocks', async () => {
+    const data = fullBackup().data
+    await database.achievementUnlocks.add({ id: 'tasks-1', earnedOn: day, detectedOn: day })
+    const original = {
+      ...legacyData(data), habits: data.habits.filter((item) => item.id !== 'coffee'),
+      scoringConfigurations: [{ id: 'caps', createdAt, effectiveFrom: day, rules: [{ habitId: 'english', weight: 2 }] }],
+      desires: [purchasedWant()], preferences: [{ id: 'wishlist', coolingDays: 14 }],
+    }
+    const legacy = { app: 'zadachnik', formatVersion: 6, exportedAt: updatedAt, data: original }
+    const preview = parseBackupJson(JSON.stringify(legacy))
+    expect(preview.data).toStrictEqual({ ...original, achievementUnlocks: [] })
+    expect(preview.achievementProgress).toEqual([])
+    expect(await database.achievementUnlocks.count()).toBe(1)
+    await service.importBackup(preview)
+    const first = await readData()
+    expect(first.achievementUnlocks).toEqual([])
+    expect(first.habits.filter((habit) => habit.id === 'coffee')).toHaveLength(1)
+    expect(first.habitEntries).toHaveLength(data.habitEntries.length)
+    expect(first.habitEntries).toEqual(expect.arrayContaining(data.habitEntries))
+    expect(first.desires).toEqual(original.desires)
+    expect(first.preferences).toEqual(original.preferences)
+    expect(first.scoringConfigurations).toEqual(original.scoringConfigurations)
+    await service.importBackup(legacy)
+    expect(await readData()).toStrictEqual(first)
+    expect((await service.exportBackup()).achievementProgress.find((item) => item.id === 'cooling')?.current).toBe(1)
+    await expect(service.importBackup({ ...legacy, achievementProgress: [] })).rejects.toThrow('achievementProgress')
+    await expect(service.importBackup({ ...legacy, data: { ...original, achievementUnlocks: [] } })).rejects.toThrow('achievementUnlocks')
+  })
+
+  it('rejects invalid unlocks or progress before clearing data and rolls back an unlock write error', async () => {
+    const data = fullBackup().data
+    const earned = { id: 'tasks-1', earnedOn: day, detectedOn: day }
+    const progress = { id: 'tasks-1', earnedOn: day, current: 1 }
+    data.achievementUnlocks.push(earned)
+    await fillDatabase(data)
+    const before = await readData()
+    const clear = vi.spyOn(database.habits, 'clear')
+    const snapshot = emptyBackup()
+    for (const achievementUnlocks of [
+      [earned, earned], [{ ...earned, id: 'not-in-catalog' }], [{ ...earned, earnedOn: '2026-02-29' }],
+      [{ ...earned, detectedOn: previousDay }], [{ ...earned, detectedOn: '2035-01-01' }], [{ ...earned, detectedOn: null }],
+    ]) await expect(service.importBackup({ ...snapshot, data: { ...snapshot.data, achievementUnlocks } })).rejects.toThrow('achievementUnlocks')
+    for (const achievementProgress of [
+      null, undefined, [progress, progress], [{ ...progress, id: 'unknown' }], [{ ...progress, current: -1 }],
+      [{ ...progress, current: Infinity }], [{ ...progress, earnedOn: '2035-01-01' }],
+    ]) await expect(service.importBackup({ ...snapshot, achievementProgress })).rejects.toThrow('achievementProgress')
+    expect(clear).not.toHaveBeenCalled()
+    snapshot.data.achievementUnlocks.push({ id: 'goals-1', detectedOn: day, earnedOn: null })
+    vi.spyOn(database.achievementUnlocks, 'bulkAdd').mockRejectedValueOnce(new Error('quota exceeded'))
+    await expect(service.importBackup(snapshot)).rejects.toThrow('quota exceeded')
+    expect(await readData()).toStrictEqual(before)
   })
 
   it('retains the complete decision history, currencies and preferences across import and reopen', async () => {
@@ -468,7 +553,7 @@ describe('backup export and atomic replacement', () => {
     expect(await readData()).toEqual(after)
   })
 
-  it('rolls back changes to all eight stores when the last preference write fails', async () => {
+  it('rolls back changes to every store when a preference write fails', async () => {
     const existing = fullBackup().data
     existing.desires = [purchasedWant()]
     existing.preferences = [{ id: 'wishlist', coolingDays: 30 }]
@@ -499,20 +584,20 @@ describe('backup export and atomic replacement', () => {
     }
   })
 
-  it('takes all eight export reads inside the same readonly transaction', async () => {
+  it('takes all nine export reads inside the same readonly transaction', async () => {
     const transactions: unknown[] = []
-    for (const table of [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones, database.scoringConfigurations, database.desires, database.preferences]) {
+    for (const table of [database.habits, database.habitEntries, database.tasks, database.goals, database.goalMilestones, database.scoringConfigurations, database.desires, database.preferences, database.achievementUnlocks]) {
       const original = table.toArray.bind(table)
       vi.spyOn(table, 'toArray').mockImplementation(() => {
         const transaction = Dexie.currentTransaction
         expect(transaction?.mode).toBe('readonly')
-        expect(transaction?.storeNames.slice().sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
+        expect(transaction?.storeNames.slice().sort()).toEqual(['achievementUnlocks', 'desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
         transactions.push(transaction)
         return original()
       })
     }
     await service.exportBackup()
-    expect(transactions).toHaveLength(8)
+    expect(transactions).toHaveLength(9)
     expect(new Set(transactions).size).toBe(1)
   })
 
@@ -583,7 +668,7 @@ describe('backup export and atomic replacement', () => {
   })
 
   it('imports empty version 1 user data and current system definitions across reopen', async () => {
-    await service.importBackup({ ...emptyBackup(), data: legacyData(emptyBackup().data), formatVersion: 1 })
+    await service.importBackup({ app: 'zadachnik', exportedAt: updatedAt, data: legacyData(emptyBackup().data), formatVersion: 1 })
     database.close()
     await database.open()
     expect(await readData()).toStrictEqual({ ...emptyBackup().data,
@@ -597,7 +682,7 @@ describe('backup export and atomic replacement', () => {
     Object.assign(renamed, { name: 'Моя практика', description: 'Личный текст', archivedAt: updatedAt, category: 'self_development' })
     if (renamed.type === 'amount') Object.assign(renamed, { target: 12, quickActions: [3], manualMode: 'add' })
     const expected = structuredClone(snapshot.data)
-    await service.importBackup({ ...snapshot, data: legacyData(snapshot.data), formatVersion })
+    await service.importBackup({ app: snapshot.app, exportedAt: snapshot.exportedAt, data: legacyData(snapshot.data), formatVersion })
     const actual = await readData()
     expect(actual.habits).toHaveLength(25)
     for (const original of expected.habits) expect(withoutPolicy((await database.habits.get(original.id))!)).toStrictEqual(original)
@@ -617,7 +702,7 @@ describe('backup export and atomic replacement', () => {
     expect(await readData()).toStrictEqual(actual)
   })
 
-  it('rolls back replacement of all five tables if system backfill fails after restored rows were written', async () => {
+  it('rolls back replacement of all tables if system backfill fails after restored rows were written', async () => {
     await fillDatabase()
     const before = await readData()
     const legacy = versionOneBackup()
@@ -668,7 +753,7 @@ describe('backup export and atomic replacement', () => {
     expect(actual.data.tasks).toHaveLength(expected.data.tasks.length)
   })
 
-  it.each(['after clear', 'after partial writes', 'during the last table'] as const)('rolls back all five tables on a failure %s', async (failurePoint) => {
+  it.each(['after clear', 'after partial writes', 'during milestone writes'] as const)('rolls back all tables on a failure %s', async (failurePoint) => {
     await fillDatabase()
     const before = await readData()
     const incoming = fullBackup()
@@ -692,7 +777,7 @@ describe('backup export and atomic replacement', () => {
     try {
       await expect(service.importBackup(incoming)).rejects.toThrow('Injected storage failure')
     } finally {
-      if (failurePoint === 'during the last table') database.goalMilestones.hook('creating').unsubscribe(hook)
+      if (failurePoint === 'during milestone writes') database.goalMilestones.hook('creating').unsubscribe(hook)
     }
     expect(await readData()).toStrictEqual(before)
     database.close()

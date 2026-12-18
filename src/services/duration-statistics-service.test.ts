@@ -187,7 +187,7 @@ describe('weekly duration statistics from IndexedDB', () => {
     await service.getWeeklyStatistics(endDate)
     expect(await database.habits.toArray()).toEqual(originalHabits)
     expect(await database.habitEntries.toArray()).toEqual(originalEntries)
-    expect(database.tables.map((table) => table.name).sort()).toEqual(['desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
+    expect(database.tables.map((table) => table.name).sort()).toEqual(['achievementUnlocks', 'desires', 'goalMilestones', 'goals', 'habitEntries', 'habits', 'preferences', 'scoringConfigurations', 'tasks'])
     expect(await database.habitEntries.count()).toBe(11)
   })
 

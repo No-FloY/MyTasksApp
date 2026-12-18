@@ -3,6 +3,7 @@ import {
   ChartNoAxesCombined,
   CircleCheck,
   ListTodo,
+  Medal,
   Settings2,
   ShoppingBag,
   Target,
@@ -16,6 +17,7 @@ export const navigation = [
   { id: 'statistics', label: 'Статистика', icon: ChartNoAxesCombined },
   { id: 'settings', label: 'Настройки', icon: Settings2 },
   { id: 'desires', label: 'Желания и покупки', icon: ShoppingBag },
+  { id: 'achievements', label: 'Достижения', icon: Medal, extra: true },
 ] as const
 
 export type PageId = (typeof navigation)[number]['id']

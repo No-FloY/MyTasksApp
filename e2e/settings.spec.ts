@@ -17,7 +17,7 @@ function day(value: string) {
 function fixture(): BackupData {
   const stamps = { createdAt: timestamp, updatedAt: timestamp }
   return {
-    scoringConfigurations: [], desires: [], preferences: [],
+    scoringConfigurations: [], desires: [], preferences: [], achievementUnlocks: [],
     habits: createInitialHabits(timestamp).map((habit) => ({ ...habit,
       missingDataPolicy: habit.schedule?.type === 'weekly' ? 'assume_not_done' as const : 'manual' as const })),
     habitEntries: [
@@ -46,7 +46,7 @@ function fixture(): BackupData {
 }
 
 function snapshot(data = fixture()): BackupSnapshot {
-  return { app: 'zadachnik', formatVersion: 6, exportedAt: instant.toISOString(), data }
+  return { app: 'zadachnik', formatVersion: 7, exportedAt: instant.toISOString(), achievementProgress: [], data }
 }
 
 function watchErrors(page: Page) {
@@ -102,7 +102,7 @@ async function readDatabase(page: Page): Promise<BackupData> {
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const database = request.result
-      const names = ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', 'scoringConfigurations', 'desires', 'preferences']
+      const names = ['habits', 'habitEntries', 'tasks', 'goals', 'goalMilestones', 'scoringConfigurations', 'desires', 'preferences', 'achievementUnlocks']
       const transaction = database.transaction(names, 'readonly')
       const reads = names.map((name) => [name, transaction.objectStore(name).getAll()] as const)
       transaction.oncomplete = () => {
@@ -215,7 +215,7 @@ test('downloads all tables and restores an exact snapshot, including links and m
   const before = await readDatabase(page)
   const backup = await downloadBackup(page)
   expect(backup.app).toBe('zadachnik')
-  expect(backup.formatVersion).toBe(6)
+  expect(backup.formatVersion).toBe(7)
   expect(backup.exportedAt).toBe(instant.toISOString())
   expect(backup.data).toEqual(before)
   let dialog = await edit(page, 'english')
@@ -277,7 +277,7 @@ test('rejects invalid JSON, foreign apps, unsupported versions and broken links 
 
 test('restores current system definitions from an empty snapshot without inventing facts or duplicating habits after reload', async ({ page }) => {
   await seed(page)
-  const empty: BackupData = { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [] }
+  const empty: BackupData = { habits: [], habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [], achievementUnlocks: [] }
   await selectBackup(page, snapshot(empty))
   await confirmImport(page)
   const restored = await readDatabase(page)

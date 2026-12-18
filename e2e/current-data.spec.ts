@@ -21,12 +21,12 @@ function date(value: string) {
 }
 
 function emptyCurrentData(createdAt = '2026-10-01T09:00:00.000Z'): BackupData {
-  return { habits: createInitialHabits(createdAt), habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [] }
+  return { habits: createInitialHabits(createdAt), habitEntries: [], tasks: [], goals: [], goalMilestones: [], scoringConfigurations: [], desires: [], preferences: [], achievementUnlocks: [] }
 }
 
 async function restoreCurrent(page: Page, data: BackupData) {
   await page.goto('/#settings')
-  await restoreBackup(page, { app: 'zadachnik', formatVersion: 6, exportedAt: instant.toISOString(), data })
+  await restoreBackup(page, { app: 'zadachnik', formatVersion: 7, exportedAt: instant.toISOString(), achievementProgress: [], data })
 }
 
 async function choose(page: Page, id: string, label: string) {
@@ -74,7 +74,7 @@ test('imports a pre-training v1 backup and restores all current system habits wi
   await expect(page.locator('article[data-habit-id="reading"]')).toContainText('В архиве')
   for (const id of ['push-ups', 'coffee', 'cleaning']) await expect(page.locator(`article[data-habit-id="${id}"]`)).toBeVisible()
   const backup = await downloadBackup(page)
-  expect(backup.formatVersion).toBe(6)
+  expect(backup.formatVersion).toBe(7)
   await restoreBackup(page, backup)
   await page.reload()
   expect(await readDatabase(page)).toEqual(after)
@@ -119,6 +119,10 @@ test('shows coffee counts, 61 percent monthly frequency, weekly dynamics and eve
     date: date(`2026-07-${String(index + 1).padStart(2, '0')}`), status: index >= 28 ? 'no-data' : drank.has(index + 1) ? 'success' : 'failure',
     createdAt: coffee.createdAt, updatedAt: coffee.createdAt }))
   await restoreCurrent(page, data)
+  // Recording an observation counts as tracking, regardless of drinking coffee.
+  await expect.poll(async () => (await readDatabase(page)).achievementUnlocks).toEqual([
+    { id: 'tracking-3', earnedOn: '2026-07-03', detectedOn: '2026-10-23' },
+  ])
   const expected = await readDatabase(page)
   await page.goto('/#statistics?period=month&date=2026-07-15&section=nutrition')
   const stats = page.getByTestId('coffee-statistics')
